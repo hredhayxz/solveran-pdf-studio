@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dev-dist/
+coverage/
+
+# Vite / tooling caches
+.vite/
+*.local
+*.tsbuildinfo
+
+# Editors & OS
+.DS_Store
+.idea/
+*.swp
+
+# Environment & secrets
+.env
+.env.*
