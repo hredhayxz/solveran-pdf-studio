@@ -22,9 +22,11 @@ describe('manual chunk assignment', () => {
     expect(manualChunk('/app/node_modules/jszip/dist/jszip.min.js')).toBe('archive');
   });
 
-  it('routes the animation runtime out of the entry chunk', () => {
-    expect(manualChunk('/app/node_modules/framer-motion/dist/es/index.mjs')).toBe('motion');
-    expect(manualChunk('/app/node_modules/motion/dist/es/index.mjs')).toBe('motion');
+  it('lets Rollup split the animation runtime naturally (LazyMotion pattern)', () => {
+    // Force-chunking framer-motion would pull the whole runtime into a
+    // statically-imported chunk; the LazyMotion split relies on defaults.
+    expect(manualChunk('/app/node_modules/framer-motion/dist/es/index.mjs')).toBeUndefined();
+    expect(manualChunk('/app/node_modules/motion/dist/es/index.mjs')).toBeUndefined();
   });
 
   it('routes the encryption engine to its own lazy chunk', () => {
