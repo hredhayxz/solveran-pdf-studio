@@ -27,11 +27,36 @@ installed, it works with the network completely off.
 | --- | --- | --- |
 | Bootstrap: Vite + React + TS + Tailwind + M3 tokens + offline PWA | `feat/bootstrap-m3-pwa` | ✅ Merged |
 | Zero-touch CI/CD (PR validation + auto-deploy to Cloudflare Pages) | `feat/ci-cd-pipeline` | ✅ Merged |
-| Animated M3 landing page (hero dropzone, features, privacy, developer profile) | `feat/landing-privacy-developer` | ⏳ Next |
-| PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | Planned |
+| Animated M3 landing page (hero dropzone, features, privacy, developer profile) | `feat/landing-privacy-developer` | ✅ Merged |
+| PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | ⏳ Next |
 | Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | Planned |
 | Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | Planned |
 | `pdf.solveran.com` custom domain verification | — | Final step |
+
+## Landing page
+
+The `pdf.solveran.com` experience is a trust-first, animated M3 landing flow:
+
+- **Hero** — headline, the three trust pills (`Zero Uploads · 100% Offline PWA · Unlimited
+  Pages`), and an **instant drag-and-drop PDF dropzone** that validates files locally, shows
+  the parsed file name/size, and emits a `solveran:open-pdf` event the editor workspace will
+  consume; quick-launch chips jump to featured tools.
+- **Features grid** — the complete 12-tool catalog (`src/lib/tools.ts` single source of truth:
+  editor, security, organize, optimize, convert & extract) as responsive M3 cards
+  (1 → 2 → 3 columns).
+- **Privacy by architecture** — a visual device → browser → ~~cloud~~ diagram, proof bullets
+  (zero server / zero tracking / zero network offline), and the **Install Offline App**
+  button.
+- **Developer** — profile card for Md Alhaz Mondal Hredhay (`@hredhayxz`), founder of
+  [Solveran](https://solveran.com) (Solveran Pulse + PDF Studio), linking the site and GitHub.
+- **Footer** — tool navigation, privacy summary, keyboard-shortcut guide, and an M3 segmented
+  **System / Light / Dark** switcher mirroring the header toggle.
+
+Animations are Framer Motion under **strict LazyMotion** with a never-gate guarantee: sections
+render fully visible by default and hand over to the animation runtime only after the
+`domAnimation` chunk (51 KB gz, lazy) has loaded — a failed or stalled chunk leaves the page
+fully usable in its plain form. Above-the-fold entrances are pure CSS; all motion honors the
+OS "reduce motion" preference via `MotionConfig reducedMotion="user"`.
 
 ## Architecture
 
@@ -55,7 +80,8 @@ installed, it works with the network completely off.
 ### Bundle discipline
 
 - The **initial payload is gated below 120 KB gzipped** by `npm run check:bundle` (parses the
-  built `index.html` for the true initial payload: entry JS + modulepreloads + CSS).
+  built `index.html` for the true initial payload: entry JS + modulepreloads + CSS) —
+  currently **100.7 KB** with the full landing page.
 - Heavy engines live in dedicated Rollup chunks (`src/build/chunking.ts`) and load exclusively
   through dynamic `import()` when a tool is opened.
 - Material Design 3 tokens are runtime CSS variables (`src/styles/tokens.css`) mapped into
@@ -123,43 +149,56 @@ npm run icons        # regenerate PWA icons (pure-node PNG writer, no native dep
 
 ```
 src/
-├─ build/         chunking.ts (lazy-chunk map), pwa.ts (manifest/identity)
-├─ components/    M3 UI primitives (ThemeToggle, InstallAppButton, …)
-├─ lib/           theme.ts (system/light/dark store), pwa.ts (install hook)
-└─ styles/        tokens.css (M3 system), base.css (state layers, focus)
+├─ build/             chunking.ts (lazy-chunk map), pwa.ts (manifest/identity)
+├─ components/
+│  ├─ landing/        Hero, Dropzone, FeaturesGrid, PrivacySection,
+│  │                  DeveloperSection, Footer
+│  ├─ motion/         Reveal.tsx (strict LazyMotion provider + reveals)
+│  ├─ icons.tsx       inline Material-style icon set (zero requests)
+│  ├─ InstallAppButton.tsx, ThemeToggle.tsx
+├─ lib/               theme.ts (system/light/dark store), pwa.ts (install
+│                     hook), tools.ts (tool catalog single source)
+└─ styles/            tokens.css (M3 system), base.css (state layers,
+                      focus, safe areas)
 tests/
-├─ setup.ts       jsdom + controllable matchMedia mock
-├─ unit/          theme controller, tokens contract, pre-paint guard,
-│                 chunking contract, build/PWA config
-└─ ui/            app shell + install-button interaction tests
+├─ setup.ts           jsdom + matchMedia/IntersectionObserver/ResizeObserver
+├─ unit/              theme, tokens contract, pre-paint guard, chunking,
+│                     build/PWA config
+└─ ui/                app shell, install button, hero/dropzone, features,
+                      privacy, developer/footer
 scripts/
 ├─ generate-icons.mjs  SDF-rendered PNG icon set (zero native deps)
 └─ check-bundle.mjs    initial-payload budget gate
 ```
 
-### Test coverage (this milestone)
+### Test coverage
 
-94 tests across 7 suites, all green:
+141 tests across 11 suites, all green:
 
-- **Theme controller** — preference persistence, system-tracking live updates, invalid-value
-  no-ops, cycle order, subscriber semantics, corrupt-storage fallback, cross-tab `storage`
-  sync, and mobile browser-chrome (`theme-color` meta) tracking.
-- **M3 tokens contract** — every semantic color role present in *both* themes; spec's exact
-  Google scheme values; `@theme inline` wiring; `.dark` custom variant.
-- **Pre-paint FOUC guard** — the inline script is *executed* in jsdom: ordering before the
-  module script, storage-key parity with the controller, dark/light/system resolution,
-  `colorScheme` + `theme-color` sync, fail-safe when storage throws.
-- **Chunking contract** — pdf.js/pdf-lib/tesseract/jszip/framer-motion/qpdf land in dedicated
-  lazy chunks; React runtime separation; first-party code stays in the entry.
-- **Build/PWA config** — plugin registration, ES2022 target, single-CSS policy, manual-chunk
-  wiring, manifest identity, and every declared icon verified as a real, dimension-correct
-  PNG on disk.
-- **App shell** — header/footer/main semantics, trust pills, theme-toggle click cycle with
-  exact accessible-label pins, persistence across reloads.
-- **Install button** — disabled → enabled via `beforeinstallprompt`, native infobar
-  suppression (`preventDefault`), platform `prompt()` call, accepted → installed state with
-  focus moved to a pre-mounted live region, dismissal recovery (consumed event → quiet
-  state), rejecting-dialog resilience, and prior-session install recognition.
+- **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
+  meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
+- **M3 tokens contract** — every semantic color role in *both* themes; exact Google scheme
+  values; `@theme inline` wiring; `.dark` custom variant.
+- **Pre-paint FOUC guard** — the inline script is *executed* in jsdom (ordering, key parity,
+  resolution, `colorScheme`/`theme-color` sync, fail-safe).
+- **Chunking contract** — pdf engines/OCR/zip/crypto land in dedicated lazy chunks; the
+  animation runtime relies on the LazyMotion split (no force-chunking).
+- **Build/PWA config** — plugin registration, targets, manifest identity, and every declared
+  icon verified as a real, dimension-correct PNG on disk.
+- **App shell** — header semantics, trust pills, theme toggle cycle with exact accessible
+  labels, landing sections composed in order.
+- **Install button** — `beforeinstallprompt` lifecycle: suppression, `prompt()`, installed
+  state with focus management, dismissal/consumption, rejection resilience, prior-session
+  recognition.
+- **Hero + Dropzone** — trust pills, headline, picker activation (click/Enter/Space), PDF
+  validation (accept + reject paths), `solveran:open-pdf` event payload, drag states, reset
+  flow, `formatFileSize` units.
+- **Features grid** — all 12 catalog tools rendered with descriptions/categories/responsive
+  classes and accessible card names.
+- **Privacy section** — diagram semantics (role + label + node content), proof bullets,
+  install row, line-through "cloud" styling.
+- **Developer + Footer** — profile content, safe external links, tool-category nav, keyboard
+  shortcut guide, segmented theme switcher behavior (`aria-pressed` + class + persistence).
 
 ## Privacy
 
