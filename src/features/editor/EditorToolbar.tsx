@@ -3,11 +3,13 @@ import { Icon } from '../../components/icons';
 import type { IconName } from '../../components/icons';
 import {
   getEditorState,
+  getSourceBytesFor,
   loadDocument,
   redo,
   removeAnnotation,
   requestFitWidth,
   setError,
+  getSourcePassword,
   setExporting,
   setTool,
   setZoom,
@@ -15,6 +17,8 @@ import {
   useEditor,
 } from './store';
 import { downloadBytes, exportPdf } from './exportService';
+import { downloadZip, exportPagesAsImages } from '../../lib/convert/imageExportService';
+import { downloadText, recognizePdf } from '../../lib/ocr/ocrService';
 import type { ToolId } from './types';
 
 /**
@@ -75,6 +79,76 @@ export async function exportActiveDocument(): Promise<void> {
     downloadBytes(result.bytes, editedFilename(document.name));
   } catch (error) {
     setError(error instanceof Error ? error.message : 'Could not export this PDF.');
+  } finally {
+    setExporting(false);
+  }
+}
+
+async function exportImagesAction(): Promise<void> {
+  const state = getEditorState();
+  const document = state.document;
+  if (!document) {
+    setError('Open a document before exporting images.');
+    return;
+  }
+  if (state.isExporting) return;
+  setExporting(true);
+  try {
+    // Multi-document + rotation aware: resolve every editor page through
+    // its source (blank pages are skipped and reported).
+    const requests = document.pages.map((page) => {
+      const source = getSourceBytesFor(page.source);
+      return {
+        bytes: (source?.bytes ?? new Uint8Array(0)) as Uint8Array,
+        pageNumber: (source?.pageIndex ?? 0) + 1,
+        rotation: page.rotation,
+      };
+    });
+    const result = await exportPagesAsImages(requests, {
+      format: 'png',
+      scale: 2,
+      ...(getSourcePassword() !== null ? { password: getSourcePassword()! } : {}),
+    });
+    downloadZip(result.zip, editedFilename(document.name).replace('.pdf', '-images'));
+    setError(null);
+  } catch (error) {
+    setError(error instanceof Error ? error.message : 'Could not export images.');
+  } finally {
+    setExporting(false);
+  }
+}
+
+async function ocrPageAction(): Promise<void> {
+  const state = getEditorState();
+  const document = state.document;
+  if (!document) {
+    setError('Open a document before running OCR.');
+    return;
+  }
+  if (state.isExporting) return;
+  setExporting(true);
+  try {
+    setError(null);
+    // Resolve the CURRENT editor page through its source (reorders,
+    // duplicates and inserts all shift list positions).
+    const selected =
+      document.pages.find((p) => p.id === state.selectedPageId) ?? document.pages[0]!;
+    const source = getSourceBytesFor(selected.source);
+    if (!source) {
+      setError('Blank pages have no text to recognize.');
+      return;
+    }
+    const result = await recognizePdf(source.bytes, {
+      pages: [source.pageIndex + 1],
+      rotation: selected.rotation,
+      ...(getSourcePassword() !== null ? { password: getSourcePassword()! } : {}),
+    });
+    downloadText(
+      result.text,
+      editedFilename(document.name).replace('.pdf', `-ocr-page-${selected.source.pageIndex + 1}`),
+    );
+  } catch (error) {
+    setError(error instanceof Error ? error.message : 'Could not run OCR.');
   } finally {
     setExporting(false);
   }
@@ -241,6 +315,25 @@ export function EditorToolbar() {
       </button>
 
       <span className="mx-1 h-6 w-px bg-outline-variant" aria-hidden="true" />
+
+      <button
+        type="button"
+        aria-label="Export as images"
+        title="Export pages as PNG images (ZIP)"
+        onClick={() => void exportImagesAction()}
+        className="m3-state ml-auto flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
+      >
+        <Icon name="image" size={18} /> Images
+      </button>
+      <button
+        type="button"
+        aria-label="OCR current page"
+        title="Recognize text on the current page (downloads TXT)"
+        onClick={() => void ocrPageAction()}
+        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
+      >
+        <Icon name="ocr" size={18} /> OCR
+      </button>
 
       <button
         type="button"
