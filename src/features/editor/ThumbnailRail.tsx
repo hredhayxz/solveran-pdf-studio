@@ -1,0 +1,254 @@
+import { useState } from 'react';
+import type { ChangeEvent, DragEvent, ReactNode } from 'react';
+import { Icon } from '../../components/icons';
+import {
+  deletePage,
+  duplicatePage,
+  insertBlankPage,
+  insertPagesFromFile,
+  movePage,
+  rotatePage,
+  selectPage,
+  useEditor,
+} from './store';
+
+/**
+ * Editor thumbnail rail: vertical page list with per-page page ops (rotate,
+ * duplicate, delete), drag-and-drop reordering, and document-level inserts
+ * (blank page / pages from another PDF). Page previews are placeholder A4
+ * cards — actual page rendering lives on the canvas surface, not here.
+ *
+ * Mobile-first: the rail spans full width inside the page drawer and becomes
+ * a fixed-width column (lg:w-64) beside the canvas on large screens.
+ */
+
+/**
+ * Bytes of a picked file. Uses `file.arrayBuffer()` where available; falls
+ * back to FileReader for Blob implementations without it (e.g. jsdom).
+ */
+async function readFileBytes(file: File): Promise<Uint8Array> {
+  if (typeof file.arrayBuffer === 'function') {
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the file.'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+/** Icon-only per-thumbnail action button (36px touch target, M3 state layer). */
+function RailIconButton({
+  label,
+  onClick,
+  disabled,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      aria-disabled={disabled}
+      className="m3-state flex min-h-9 w-9 shrink-0 items-center justify-center rounded-full disabled:cursor-default disabled:opacity-40"
+    >
+      {children}
+    </button>
+  );
+}
+
+export function ThumbnailRail({ onClose }: { onClose?: () => void }) {
+  const { document, selectedPageId } = useEditor();
+  const pages = document?.pages ?? [];
+
+  // HTML5 DnD has no per-drop "source" identity on the drop event, so the
+  // dragged page's index is captured in component state on dragStart.
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const clearDrag = (): void => {
+    setDraggingIndex(null);
+    setDragOverIndex(null);
+  };
+
+  const handleDragStart = (event: DragEvent<HTMLLIElement>, index: number): void => {
+    setDraggingIndex(index);
+    setDragOverIndex(null);
+    const transfer = event.dataTransfer;
+    if (transfer) {
+      transfer.effectAllowed = 'move';
+      try {
+        transfer.setData('text/plain', String(index));
+      } catch {
+        // Stubbed DataTransfer implementations (tests) may reject setData.
+      }
+    }
+  };
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0];
+    // Reset so picking the same file again still fires change.
+    event.target.value = '';
+    if (!file) return;
+    readFileBytes(file)
+      .then((bytes) => insertPagesFromFile(bytes, selectedPageId ?? null))
+      .catch(() => {
+        // Read failures are environment-level; PDF parse errors surface
+        // through state.error from the store itself.
+      });
+  };
+
+  return (
+    <aside
+      aria-label="Page thumbnails"
+      className="flex h-full w-full shrink-0 flex-col gap-2 overflow-y-auto bg-surface-container-low p-2 lg:w-64 lg:border-r lg:border-outline-variant"
+    >
+      {onClose && (
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-sm font-medium text-on-surface">Pages</h2>
+          <button
+            type="button"
+            aria-label="Close page panel"
+            onClick={onClose}
+            className="m3-state flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-on-surface-variant"
+          >
+            Close
+          </button>
+        </div>
+      )}
+
+      <ul className="flex flex-col gap-2">
+        {pages.map((page, index) => {
+          const pageNumber = index + 1;
+          const isSelected = page.id === selectedPageId;
+          return (
+            <li
+              key={page.id}
+              data-testid="thumbnail"
+              data-page-id={page.id}
+              data-drag-over={dragOverIndex === index ? 'true' : undefined}
+              aria-current={isSelected ? 'true' : undefined}
+              draggable
+              onDragStart={(event) => handleDragStart(event, index)}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDragOverIndex(index);
+              }}
+              onDragLeave={() => setDragOverIndex(null)}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (draggingIndex !== null && draggingIndex !== index) {
+                  movePage(draggingIndex, index);
+                }
+                clearDrag();
+              }}
+              onDragEnd={clearDrag}
+              className={`m3-state flex cursor-grab flex-col gap-1 rounded-md border p-1.5 transition-colors ease-emphasized data-drag-over:border-primary ${
+                isSelected
+                  ? 'border-primary bg-primary-container text-on-primary-container'
+                  : 'border-outline-variant text-on-surface'
+              }`}
+            >
+              {/* Placeholder preview: rendered page bitmaps belong to the
+                  canvas, the rail only needs order + annotation state. */}
+              <button
+                type="button"
+                aria-label={`Page ${pageNumber}`}
+                onClick={() => selectPage(page.id)}
+                className="w-full cursor-pointer"
+              >
+                <span className="relative flex aspect-[210/297] w-full items-center justify-center rounded-sm border border-outline-variant bg-surface-container">
+                  <span className="text-sm font-medium">{pageNumber}</span>
+                  {page.annotations.length > 0 && (
+                    <span
+                      data-testid="thumbnail-badge"
+                      className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1 text-xs font-medium leading-none text-on-error"
+                    >
+                      {page.annotations.length}
+                    </span>
+                  )}
+                </span>
+              </button>
+
+              <div
+                role="group"
+                aria-label={`Page ${pageNumber} actions`}
+                className="flex items-center justify-center gap-0.5"
+              >
+                <RailIconButton
+                  label={`Move page ${pageNumber} up`}
+                  disabled={index === 0}
+                  onClick={() => movePage(index, index - 1)}
+                >
+                  <Icon name="code" size={18} className="-rotate-90" />
+                </RailIconButton>
+                <RailIconButton
+                  label={`Move page ${pageNumber} down`}
+                  disabled={index === pages.length - 1}
+                  onClick={() => movePage(index, index + 1)}
+                >
+                  <Icon name="code" size={18} className="rotate-90" />
+                </RailIconButton>
+                <RailIconButton
+                  label={`Rotate page ${pageNumber} left`}
+                  onClick={() => rotatePage(page.id, -90)}
+                >
+                  <Icon name="convert" size={18} className="-scale-x-100" />
+                </RailIconButton>
+                <RailIconButton
+                  label={`Rotate page ${pageNumber} right`}
+                  onClick={() => rotatePage(page.id, 90)}
+                >
+                  <Icon name="convert" size={18} />
+                </RailIconButton>
+                <RailIconButton
+                  label={`Duplicate page ${pageNumber}`}
+                  onClick={() => duplicatePage(page.id)}
+                >
+                  <Icon name="edit" size={18} />
+                </RailIconButton>
+                <RailIconButton
+                  label={`Delete page ${pageNumber}`}
+                  onClick={() => deletePage(page.id)}
+                >
+                  <Icon name="redact" size={18} />
+                </RailIconButton>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-auto flex flex-col gap-1 pt-1">
+        <button
+          type="button"
+          onClick={() => insertBlankPage(selectedPageId ?? null)}
+          className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-md border border-outline-variant bg-surface-container px-3 text-sm font-medium text-on-surface"
+        >
+          <Icon name="install" size={18} />
+          Insert blank page
+        </button>
+        <label
+          aria-label="Insert pages from another PDF"
+          className="m3-state flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-on-primary"
+        >
+          <Icon name="merge" size={18} />
+          Insert from PDF
+          <input
+            type="file"
+            accept="application/pdf,.pdf"
+            className="hidden"
+            onChange={handleFileChange}
+          />
+        </label>
+      </div>
+    </aside>
+  );
+}
