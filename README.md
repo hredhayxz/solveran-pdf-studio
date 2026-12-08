@@ -31,7 +31,7 @@ installed, it works with the network completely off.
 | PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | ✅ Merged |
 | Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | ✅ Merged |
 | Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | ✅ Merged |
-| `pdf.solveran.com` custom domain verification | — | Final step |
+| `pdf.solveran.com` custom domain verification | — | ✅ Live (`https://pdf.solveran.com`) |
 
 ## Landing page
 
