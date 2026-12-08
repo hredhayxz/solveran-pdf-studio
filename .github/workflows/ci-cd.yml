@@ -1,0 +1,92 @@
+name: CI/CD
+
+# Zero-touch pipeline:
+# - Every PR targeting main is fully validated (typecheck, tests, build,
+#   bundle budget) before it can merge.
+# - Every push to main re-validates and auto-deploys dist/ to Cloudflare
+#   Pages (project "solveran-pdf-studio", production branch main), which
+#   serves https://pdf.solveran.com.
+"on":
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# PRs: superseded runs cancel. main pushes: queue so a deploy never races
+# another deploy for the same branch.
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  validate:
+    name: Typecheck · Test · Build · Bundle budget
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck (tsc -b, noEmit enforced by tsconfig)
+        run: npm run typecheck
+
+      - name: Unit & integration tests
+        run: npm run test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Bundle budget (initial payload < 120 KB gzipped)
+        run: npm run check:bundle
+
+  deploy-production:
+    name: Deploy dist/ to Cloudflare Pages (production)
+    needs: validate
+    # Only production pushes deploy; PRs stop at validation.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test & build
+        run: |
+          npm run test
+          npm run build
+
+      - name: Deploy to Cloudflare Pages (solveran-pdf-studio → pdf.solveran.com)
+        # Graceful until the API token secret exists; zero-touch afterwards.
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=solveran-pdf-studio --branch=main
+
+      - name: Deploy skipped — CLOUDFLARE_API_TOKEN secret not set yet
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: |
+          echo "::warning::CLOUDFLARE_API_TOKEN repository secret is not set — build validated, deploy skipped."
+          echo "To enable zero-touch production deploys, create a Cloudflare API token with"
+          echo "'Cloudflare Pages — Edit' permission for the account, then run:"
+          echo "  gh secret set CLOUDFLARE_API_TOKEN --repo $(echo $GITHUB_REPOSITORY)"

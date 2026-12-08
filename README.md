@@ -1,9 +1,13 @@
 # Solveran PDF Studio
 
+[![CI/CD](https://github.com/hredhayxz/solveran-pdf-studio/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/hredhayxz/solveran-pdf-studio/actions/workflows/ci-cd.yml)
+
 **A blazing-fast, 100% client-side, offline-capable PWA PDF editor and all-in-one PDF utility suite.**
 Zero uploads. Zero backend. Zero limits. Your files never leave your device.
 
-🌐 **Live at [`https://pdf.solveran.com`](https://pdf.solveran.com)** — installable as an app, fully usable offline.
+🌐 **Live at [`https://pdf.solveran.com`](https://pdf.solveran.com)** (production alias active at
+[`https://solveran-pdf-studio.pages.dev`](https://solveran-pdf-studio.pages.dev) while the custom
+domain finishes provisioning) — installable as an app, fully usable offline.
 
 Built by [Md Alhaz Mondal Hredhay (`@hredhayxz`)](https://github.com/hredhayxz) · [Solveran](https://solveran.com)
 
@@ -22,11 +26,12 @@ installed, it works with the network completely off.
 | Milestone | Branch | Status |
 | --- | --- | --- |
 | Bootstrap: Vite + React + TS + Tailwind + M3 tokens + offline PWA | `feat/bootstrap-m3-pwa` | ✅ Merged |
+| Zero-touch CI/CD (PR validation + auto-deploy to Cloudflare Pages) | `feat/ci-cd-pipeline` | ✅ Merged |
 | Animated M3 landing page (hero dropzone, features, privacy, developer profile) | `feat/landing-privacy-developer` | ⏳ Next |
 | PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | Planned |
 | Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | Planned |
 | Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | Planned |
-| Cloudflare Pages production deploy + `pdf.solveran.com` custom domain | — | Final step |
+| `pdf.solveran.com` custom domain verification | — | Final step |
 
 ## Architecture
 
@@ -64,6 +69,34 @@ installed, it works with the network completely off.
   no white flash in dark mode.
 - Install via the in-app **Install app** button (`beforeinstallprompt`) or the browser menu;
   afterwards every tool works in Airplane Mode.
+
+## CI/CD & deployment
+
+`.github/workflows/ci-cd.yml` keeps `main` always shippable with zero manual steps:
+
+- **Pull requests → `main`**: `npm run typecheck` (tsc, noEmit) → `npm run test` (Vitest) →
+  `npm run build` → `npm run check:bundle` (initial payload < 120 KB gzipped). Superseded
+  runs cancel automatically.
+- **Push to `main`**: the same gate re-runs, then `dist/` deploys to Cloudflare Pages
+  (project `solveran-pdf-studio`, production branch `main` → `pdf.solveran.com`) via
+  `cloudflare/wrangler-action@v3`. Deploys only ever run on a fully green build.
+
+Repository secrets:
+
+| Secret | Status | Purpose |
+| --- | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID` | ✅ Set | Cloudflare account target (`f60ad03c…`) |
+| `CLOUDFLARE_API_TOKEN` | ⏳ One-time setup | API token with **Cloudflare Pages → Edit** permission |
+
+To activate automatic deploys, create that API token once in the Cloudflare dashboard
+(**My Profile → API Tokens → Create Token → Custom: `Account / Cloudflare Pages / Edit`**,
+scoped to the account), then:
+
+```bash
+gh secret set CLOUDFLARE_API_TOKEN --repo hredhayxz/solveran-pdf-studio
+```
+
+Every merge to `main` deploys to `https://pdf.solveran.com` from then on.
 
 ## Material Design 3 system
 
