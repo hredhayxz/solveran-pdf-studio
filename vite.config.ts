@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { manualChunk } from './src/build/chunking';
 import { pwaManifest, pwaNavigateFallback, pwaRegisterType } from './src/build/pwa';
 import type { ManifestOptions } from 'vite-plugin-pwa';
@@ -17,6 +18,27 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // pdf.js runtime assets: CJK CMaps, standard fonts, and the image/qcms
+    // WASM codecs, fetched on demand at runtime (same-origin).
+    viteStaticCopy({
+      targets: [
+        {
+          src: 'node_modules/pdfjs-dist/cmaps/*',
+          dest: 'cmaps',
+          rename: { stripBase: true },
+        },
+        {
+          src: 'node_modules/pdfjs-dist/standard_fonts/*',
+          dest: 'standard_fonts',
+          rename: { stripBase: true },
+        },
+        {
+          src: 'node_modules/pdfjs-dist/wasm/*',
+          dest: 'wasm',
+          rename: { stripBase: true },
+        },
+      ],
+    }),
     VitePWA({
       registerType: pwaRegisterType,
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'],
@@ -31,6 +53,17 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         runtimeCaching: [
+          {
+            // pdf.js runtime assets (CJK CMaps, standard fonts, image codecs):
+            // cached after first use so CJK/scanned documents work offline too.
+            urlPattern: /^\/(cmaps|standard_fonts|wasm)\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'pdfjs-assets',
+              expiration: { maxEntries: 128, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // Tesseract.js language data + wasm fetched from public CDNs on
             // first OCR use (tesseract.js defaults to tessdata.projectnaptha.com);
@@ -56,5 +89,11 @@ export default defineConfig({
         manualChunks: manualChunk,
       },
     },
+  },
+  // The PDF worker graph contains dynamic imports (qpdf WASM loader), which
+  // requires ES-module worker output — the IIFE default would hard-fail the
+  // build and mismatch the client's `type: 'module'` spawn.
+  worker: {
+    format: 'es',
   },
 });

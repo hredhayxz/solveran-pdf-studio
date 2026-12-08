@@ -28,7 +28,7 @@ installed, it works with the network completely off.
 | Bootstrap: Vite + React + TS + Tailwind + M3 tokens + offline PWA | `feat/bootstrap-m3-pwa` | ✅ Merged |
 | Zero-touch CI/CD (PR validation + auto-deploy to Cloudflare Pages) | `feat/ci-cd-pipeline` | ✅ Merged |
 | Animated M3 landing page (hero dropzone, features, privacy, developer profile) | `feat/landing-privacy-developer` | ✅ Merged |
-| PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | ⏳ Next |
+| PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | ✅ Merged |
 | Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | Planned |
 | Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | Planned |
 | `pdf.solveran.com` custom domain verification | — | Final step |
@@ -51,6 +51,29 @@ The `pdf.solveran.com` experience is a trust-first, animated M3 landing flow:
   [Solveran](https://solveran.com) (Solveran Pulse + PDF Studio), linking the site and GitHub.
 - **Footer** — tool navigation, privacy summary, keyboard-shortcut guide, and an M3 segmented
   **System / Light / Dark** switcher mirroring the header toggle.
+
+## PDF engine (local, lazy, worker-backed)
+
+The entire engine lives behind dynamic imports — zero engine bytes touch the
+initial payload — and runs identically on the main thread, inside a Web
+Worker, and under test:
+
+| Module | Role | Engine |
+| --- | --- | --- |
+| `src/lib/pdf/pdfDocumentService.ts` | open/inspect/render/text | pdf.js (standard build in browsers, legacy under Node) |
+| `src/lib/pdf/pdfSecurityService.ts` | unlock, AES-256 encrypt + permissions, compress presets | qpdf compiled to WASM (`@jspawn/qpdf-wasm`, injected via `instantiateWasm`) |
+| `src/lib/pdf/pdfPageOpsService.ts` | merge, extract/split (ranges / every-N / odd-even), delete, rotate, duplicate, blank insert, reorder, watermark, page numbers, ZIP | pdf-lib + JSZip |
+| `src/lib/pdf/rangeParser.ts` | the `1-3, 5, 8-12` grammar with typed errors | pure |
+| `src/lib/pdf/workers/pdfWorker.ts` | worker protocol (pure, testable) + entry | — |
+| `src/lib/pdf/workers/pdfWorkerClient.ts` | main-thread client, transferable zero-copy hand-off | — |
+
+Password handling: wrong password → typed `PdfPasswordError` with graceful
+retry; correct password → permanently decrypted export verified to open
+without one; AES-256 encryption applies open passwords plus owner
+restrictions (print/copy/modify). Split ranges reject `0`, `-5`, `999-1000`,
+`abc`, and `5-2` with actionable messages. Heavy ops (merge, split,
+compress, encrypt) run in the `solveran-pdf-worker` module worker so the UI
+never blocks.
 
 Animations are Framer Motion under **strict LazyMotion** with a never-gate guarantee: sections
 render fully visible by default and hand over to the animation runtime only after the
@@ -173,7 +196,7 @@ scripts/
 
 ### Test coverage
 
-141 tests across 11 suites, all green:
+281 tests across 18 suites, all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
@@ -183,22 +206,29 @@ scripts/
   resolution, `colorScheme`/`theme-color` sync, fail-safe).
 - **Chunking contract** — pdf engines/OCR/zip/crypto land in dedicated lazy chunks; the
   animation runtime relies on the LazyMotion split (no force-chunking).
-- **Build/PWA config** — plugin registration, targets, manifest identity, and every declared
-  icon verified as a real, dimension-correct PNG on disk.
-- **App shell** — header semantics, trust pills, theme toggle cycle with exact accessible
-  labels, landing sections composed in order.
-- **Install button** — `beforeinstallprompt` lifecycle: suppression, `prompt()`, installed
-  state with focus management, dismissal/consumption, rejection resilience, prior-session
-  recognition.
-- **Hero + Dropzone** — trust pills, headline, picker activation (click/Enter/Space), PDF
-  validation (accept + reject paths), `solveran:open-pdf` event payload, drag states, reset
-  flow, `formatFileSize` units.
-- **Features grid** — all 12 catalog tools rendered with descriptions/categories/responsive
-  classes and accessible card names.
-- **Privacy section** — diagram semantics (role + label + node content), proof bullets,
-  install row, line-through "cloud" styling.
-- **Developer + Footer** — profile content, safe external links, tool-category nav, keyboard
-  shortcut guide, segmented theme switcher behavior (`aria-pressed` + class + persistence).
+- **Build/PWA config** — plugin registration, targets, manifest identity, icons on disk.
+- **App shell / Install button / landing sections** — as described in the landing milestone.
+- **Page-range grammar (36)** — full positive grammar plus every negative case from the spec
+  (`0`, `-5`, `999-1000`, `abc`, `5-2`, dangling separators, absurd magnitudes), every-N
+  chunking, odd/even selection.
+- **Security & compression matrix (18, real qpdf WASM)** — wrong → correct password recovery,
+  permanently-unlocked verification, AES-256 with permission flags, unicode/special-char and
+  owner-only (empty user) passwords, no-password rejection, compress presets (low ≤ medium ≤
+  high, honest size accounting, double-compression stability, junk-input typing).
+- **pdf.js document service (29)** — metadata, A4/mixed-orientation/rotated page sizes,
+  per-page and full-document text extraction, the complete encrypted-load flow (required /
+  wrong / correct password), corrupt/truncated/fake/empty inputs, scale bounds, buffer
+  non-detachment guarantee.
+- **Page operations (37)** — merge (incl. encrypted input with and without password), extract
+  with duplicates, all three split modes, delete/reject-all, rotation math on pre-rotated
+  fixtures, duplicate/blank/reorder (permutation validation), watermark + page numbers with
+  WinAnsi sanitization and rotation compensation (verified via content-stream inspection),
+  ZIP roundtrip with byte equality.
+- **Worker protocol (12)** — dispatch of every op incl. encrypt and odd/even splits, typed
+  error payloads, unknown-op rejection (KNOWN_OPS guard), id stability, never-throw guarantee.
+- **Worker client (5)** — id mapping across interleaved requests, error revival with
+  name/code, dead-worker replacement after worker-level failure, termination of in-flight
+  work, lazy spawn, and pending-map cleanup on synchronous post failures.
 
 ## Privacy
 
