@@ -91,6 +91,27 @@
   }
 
   /*
+   * Above-the-fold hero entrance: pure CSS, so the primary CTA is never
+   * gated on JavaScript animation runtimes. The prefers-reduced-motion
+   * override in @layer base collapses the duration automatically.
+   */
+  @keyframes m3-rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-rise {
+    animation: m3-rise-in 480ms var(--md-ease-emphasized-decel) both;
+  }
+
+  /*
    * Safe-area awareness for the installed standalone app on notched devices
    * (viewport-fit=cover): keep the app bar below the status bar / Dynamic
    * Island and the footer above the home indicator.

@@ -51,8 +51,44 @@ afterEach(() => {
   if (isDom) {
     cleanup();
     window.localStorage.clear();
+    document.head.innerHTML = '';
     document.documentElement.classList.remove('dark');
     document.documentElement.style.colorScheme = '';
   }
   systemDark = false;
 });
+
+/* ------------------------------------------------------------------ */
+/* Observers needed by framer-motion's whileInView / layout features.  */
+/* ------------------------------------------------------------------ */
+if (isDom && typeof (window as unknown as Record<string, unknown>).IntersectionObserver !== 'function') {
+  class IntersectionObserverStub implements IntersectionObserver {
+    readonly root: Element | Document | null = null;
+    readonly rootMargin: string = '';
+    readonly thresholds: readonly number[] = [];
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+    takeRecords(): IntersectionObserverEntry[] {
+      return [];
+    }
+  }
+  Object.defineProperty(window, 'IntersectionObserver', {
+    writable: true,
+    configurable: true,
+    value: IntersectionObserverStub,
+  });
+}
+
+if (isDom && typeof (window as unknown as Record<string, unknown>).ResizeObserver !== 'function') {
+  class ResizeObserverStub implements ResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  Object.defineProperty(window, 'ResizeObserver', {
+    writable: true,
+    configurable: true,
+    value: ResizeObserverStub,
+  });
+}
