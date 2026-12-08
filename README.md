@@ -29,7 +29,7 @@ installed, it works with the network completely off.
 | Zero-touch CI/CD (PR validation + auto-deploy to Cloudflare Pages) | `feat/ci-cd-pipeline` | ✅ Merged |
 | Animated M3 landing page (hero dropzone, features, privacy, developer profile) | `feat/landing-privacy-developer` | ✅ Merged |
 | PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | ✅ Merged |
-| Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | Planned |
+| Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | ✅ Merged |
 | Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | Planned |
 | `pdf.solveran.com` custom domain verification | — | Final step |
 
@@ -74,6 +74,34 @@ restrictions (print/copy/modify). Split ranges reject `0`, `-5`, `999-1000`,
 `abc`, and `5-2` with actionable messages. Heavy ops (merge, split,
 compress, encrypt) run in the `solveran-pdf-worker` module worker so the UI
 never blocks.
+
+## Interactive editor
+
+Opening a PDF (hero dropzone or any `solveran:open-pdf` event) switches to the
+full editor workspace — itself a lazy chunk, so the landing page stays
+instant. Layout: toolbar / thumbnail rail / canvas / inspector, docked on
+desktop and drawer-based below `lg`/`xl`.
+
+- **Page operations** — drag-and-drop reordering, rotate ±90/180, duplicate,
+  delete (last-page guarded), insert blank, insert pages from another PDF
+  (multi-document sources are tracked per page and resolved at export).
+- **Tools** — select/move, inline text, whiteout, pen, highlighter, rectangle,
+  ellipse, arrow, line, **true redaction**, signature (draw / type / upload,
+  persisted in IndexedDB for 1-click reuse), stamps (APPROVED / CONFIDENTIAL /
+  DRAFT / FINAL / date), images, comments, hyperlinks (real Link annots),
+  AcroForm text fields and checkboxes.
+- **Undo/redo** — snapshot history (100 deep) covering annotation and page
+  operations; Ctrl/⌘+Z / Shift+Z / Y; Ctrl/⌘+S exports.
+- **Zoom** — 25%–400% with crisp devicePixelRatio-aware rendering.
+- **True redaction** — pages containing redaction boxes are rasterized at
+  export: pdf.js renders the page with the boxes painted black and the page
+  content is replaced wholesale by that image, so underlying text is
+  genuinely gone from the file. Redaction rasterization is verified in the
+  browser (final deployment check); CI covers the routing and all other
+  export paths.
+- **Export** — pdf-lib vector drawing with MediaBox-aware positioning and
+  rotation compensation; real AcroForm fields with entered values; real Link
+  annotations; blank pages sized from neighbors; `-edited.pdf` download.
 
 Animations are Framer Motion under **strict LazyMotion** with a never-gate guarantee: sections
 render fully visible by default and hand over to the animation runtime only after the
@@ -196,7 +224,7 @@ scripts/
 
 ### Test coverage
 
-281 tests across 18 suites, all green:
+353 tests across 24 suites (plus one browser-only redaction check exercised at deployment), all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
@@ -229,6 +257,21 @@ scripts/
 - **Worker client (5)** — id mapping across interleaved requests, error revival with
   name/code, dead-worker replacement after worker-level failure, termination of in-flight
   work, lazy spawn, and pending-map cleanup on synchronous post failures.
+- **Editor store (12)** — document loading, the spec's add→move→rotate→duplicate→delete→
+  undo-all sequence with redo replay, 22-operation history depth, rotation normalization,
+  last-page guard, blank-page sources, multi-document insertion with source resolution,
+  zoom clamping, page duplication with copied annotations.
+- **Editor export (6+1 browser-only)** — annotation vector export with extractable text,
+  rotation honored on export, blank-page sizing, real AcroForm fields with values, signature
+  embedding + real Link annots, honest size accounting; redaction rasterization exercised
+  in the browser at deployment verification.
+- **Thumbnail rail (14)** — page numbering/order, selection, rotate/duplicate/delete flows,
+  drag reorder with undo, insert-from-PDF call contract, annotation badges, drawer close.
+- **Canvas stage (12)** — zoom-aware sizing, whiteout/redact/pen commit math, live-preview
+  isolation, select + Delete key, click-tool defaults, zoomed pointer mapping.
+- **Editor chrome (13)** — all 17 tool buttons with exact accessible names, keyboard
+  shortcuts (undo/redo/export), zoom readout, inspector per-kind editing + geometry
+  readout, signature dialog semantics + IndexedDB vault upload path.
 
 ## Privacy
 

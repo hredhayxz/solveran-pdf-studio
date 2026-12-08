@@ -15,21 +15,19 @@ const PDF_ENGINE_PACKAGES = new Set(['pdfjs-dist', 'pdf-lib']);
 const OCR_ENGINE_PACKAGES = new Set(['tesseract.js']);
 /** ZIP archive writer used by split/export batch downloads. */
 const ARCHIVE_PACKAGES = new Set(['jszip']);
-/** PDF encryption/compression engine. */
-const ENCRYPTION_PACKAGES = new Set(['@jspawn/qpdf-wasm', 'qpdf-wasm']);
 
 /**
- * NOTE: framer-motion is intentionally NOT force-chunked. The app uses the
- * LazyMotion pattern (`m.*` components + dynamically imported
- * `domAnimation`), so Rollup splits it naturally: the tiny static core
- * travels with the entry and the animation features load as an async chunk
- * on first reveal.
+ * NOTE: framer-motion and @jspawn/qpdf-wasm are intentionally NOT
+ * force-chunked. Both are reached exclusively through dynamic imports, and
+ * force-grouping them pulls Vite's shared preload helper into the manual
+ * chunk — which turns it into a static entry dependency and drags the
+ * whole engine onto the landing page. Rollup's natural splitting keeps
+ * dynamic-only packages lazy.
  */
 const CHUNK_BY_PACKAGE: Array<[Set<string>, string]> = [
   [PDF_ENGINE_PACKAGES, 'pdf-engine'],
   [OCR_ENGINE_PACKAGES, 'ocr-engine'],
   [ARCHIVE_PACKAGES, 'archive'],
-  [ENCRYPTION_PACKAGES, 'pdf-crypto'],
 ];
 
 /**

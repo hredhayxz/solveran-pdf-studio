@@ -29,8 +29,10 @@ describe('manual chunk assignment', () => {
     expect(manualChunk('/app/node_modules/motion/dist/es/index.mjs')).toBeUndefined();
   });
 
-  it('routes the encryption engine to its own lazy chunk', () => {
-    expect(manualChunk('/app/node_modules/@jspawn/qpdf-wasm/dist/qpdf.js')).toBe('pdf-crypto');
+  it('lets Rollup split the qpdf engine naturally (dynamic-import only)', () => {
+    // Force-chunking @jspawn/qpdf-wasm would capture Vite's shared preload
+    // helper and drag the whole engine into the initial payload.
+    expect(manualChunk('/app/node_modules/@jspawn/qpdf-wasm/dist/qpdf.js')).toBeUndefined();
   });
 
   it('separates the React runtime from app code', () => {
