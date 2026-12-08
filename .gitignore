@@ -19,3 +19,5 @@ coverage/
 # Environment & secrets
 .env
 .env.*
+
+.wrangler/
