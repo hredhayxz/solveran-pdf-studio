@@ -15,16 +15,20 @@ const PDF_ENGINE_PACKAGES = new Set(['pdfjs-dist', 'pdf-lib']);
 const OCR_ENGINE_PACKAGES = new Set(['tesseract.js']);
 /** ZIP archive writer used by split/export batch downloads. */
 const ARCHIVE_PACKAGES = new Set(['jszip']);
-/** Animation runtime — kept out of the entry chunk. */
-const MOTION_PACKAGES = new Set(['framer-motion', 'motion']);
-/** ZIP archive writer used by split/export batch downloads. */
+/** PDF encryption/compression engine. */
 const ENCRYPTION_PACKAGES = new Set(['@jspawn/qpdf-wasm', 'qpdf-wasm']);
 
+/**
+ * NOTE: framer-motion is intentionally NOT force-chunked. The app uses the
+ * LazyMotion pattern (`m.*` components + dynamically imported
+ * `domAnimation`), so Rollup splits it naturally: the tiny static core
+ * travels with the entry and the animation features load as an async chunk
+ * on first reveal.
+ */
 const CHUNK_BY_PACKAGE: Array<[Set<string>, string]> = [
   [PDF_ENGINE_PACKAGES, 'pdf-engine'],
   [OCR_ENGINE_PACKAGES, 'ocr-engine'],
   [ARCHIVE_PACKAGES, 'archive'],
-  [MOTION_PACKAGES, 'motion'],
   [ENCRYPTION_PACKAGES, 'pdf-crypto'],
 ];
 

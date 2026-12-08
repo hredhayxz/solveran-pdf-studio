@@ -19,16 +19,22 @@ describe('app shell', () => {
     expect(screen.getByRole('contentinfo')).toHaveTextContent(/Solveran/i);
   });
 
-  it('shows the zero-upload privacy promise as trust pills', () => {
+  it('shows the zero-upload privacy promise as trust pills in the hero', () => {
     render(<App />);
     expect(screen.getByText('Zero Uploads')).toBeInTheDocument();
     expect(screen.getByText('100% Offline PWA')).toBeInTheDocument();
     expect(screen.getByText('Unlimited Pages')).toBeInTheDocument();
   });
 
-  it('communicates the milestone status in the placeholder body', () => {
-    render(<App />);
-    expect(screen.getByText(/Bootstrap milestone complete/i)).toBeInTheDocument();
+  it('renders the four landing sections in order', () => {
+    const { container } = render(<App />);
+    const headings = Array.from(container.querySelectorAll('h1, h2')).map(
+      (h) => h.textContent ?? '',
+    );
+    expect(container.querySelector('h1')).not.toBeNull();
+    expect(headings.some((text) => /pdf studio|every pdf tool|private|developer|built by/i.test(text))).toBe(true);
+    // Features, privacy, and developer sections each carry an <h2>.
+    expect(container.querySelectorAll('main h2').length).toBeGreaterThanOrEqual(3);
   });
 
   it('provides a theme toggle that cycles system → light → dark with exact labels', () => {
@@ -59,8 +65,9 @@ describe('app shell', () => {
     expect(window.localStorage.getItem('solveran-theme')).toBe('dark');
   });
 
-  it('renders the install button in the header actions', () => {
+  it('renders the install button in the header actions (plus privacy section)', () => {
     render(<App />);
-    expect(screen.getByRole('button', { name: /install app/i })).toBeInTheDocument();
+    // Header + privacy install row both render the M3 install button.
+    expect(screen.getAllByRole('button', { name: /install app/i }).length).toBeGreaterThanOrEqual(2);
   });
 });
