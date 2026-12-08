@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Solveran PDF Studio — a blazing-fast, 100% private, offline-capable PDF editor and all-in-one PDF toolkit. Zero uploads: every file is processed locally in your browser." />
+    <!-- Single theme-color meta, kept in sync by the pre-paint script and the
+         theme controller so the mobile browser chrome always matches the
+         effective (user-chosen) theme. -->
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <title>Solveran PDF Studio — Private, Offline PDF Editor & Toolkit</title>
+    <script>
+      /* Pre-paint theme resolution: zero white flash in dark mode. Must stay synchronous. */
+      (function () {
+        try {
+          var stored = localStorage.getItem('solveran-theme');
+          var theme = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+          var dark =
+            theme === 'dark' ||
+            (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#131314' : '#ffffff');
+        } catch (e) {
+          /* No-op: fall back to light theme defaults. */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

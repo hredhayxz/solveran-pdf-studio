@@ -1,0 +1,107 @@
+/*
+ * Base styles on top of the M3 token system: typography defaults, focus
+ * visibility, M3 state layers, scrollbars, and global overflow guards.
+ *
+ * Everything lives inside Tailwind cascade layers (@layer base/components)
+ * so utility classes (e.g. rounded-full) always win over these defaults —
+ * unlayered author CSS would otherwise override every utility.
+ */
+
+@layer base {
+  html {
+    height: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-height: 100%;
+    background-color: var(--md-sys-surface);
+    color: var(--md-sys-on-surface);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* Zero horizontal overflow from 320px phones to 2560px+ ultrawides. */
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: var(--md-sys-primary-container);
+    color: var(--md-sys-on-primary-container);
+  }
+
+  /*
+   * Material focus ring — visible, high-contrast, brand-colored.
+   * Outline-only: it follows the element's own border-radius, so pill and
+   * circular controls keep their shape while focused.
+   */
+  :focus-visible {
+    outline: 3px solid var(--md-sys-primary);
+    outline-offset: 2px;
+  }
+
+  /* Subtle custom scrollbar that follows the theme. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--md-sys-outline-variant) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* M3 state layer: hover / focus / pressed overlays using currentColor. */
+  .m3-state {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .m3-state::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    transition: opacity 150ms var(--md-ease-emphasized);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .m3-state:hover::after {
+    opacity: 0.08;
+  }
+
+  .m3-state:focus-visible::after {
+    opacity: 0.1;
+  }
+
+  .m3-state:active::after {
+    opacity: 0.12;
+  }
+
+  /*
+   * Safe-area awareness for the installed standalone app on notched devices
+   * (viewport-fit=cover): keep the app bar below the status bar / Dynamic
+   * Island and the footer above the home indicator.
+   */
+  @media (display-mode: standalone) {
+    .app-bar {
+      padding-top: max(0px, env(safe-area-inset-top));
+    }
+
+    .app-footer {
+      padding-bottom: max(0px, env(safe-area-inset-bottom));
+    }
+  }
+}

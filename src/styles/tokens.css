@@ -1,0 +1,180 @@
+/*
+ * Solveran PDF Studio — Material Design 3 (M3 / Material You) system tokens.
+ *
+ * Semantic color roles are defined as runtime CSS variables per theme (light /
+ * dark) and mapped into Tailwind utilities with `@theme inline`, so switching
+ * the `.dark` class on <html> instantly re-themes every component with zero
+ * re-render and zero flash. Surface hierarchy follows M3 tonal elevation with
+ * `outline-variant` hairlines instead of heavy drop shadows.
+ */
+
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ */
+/* Light theme (Google Material light scheme)                          */
+/* ------------------------------------------------------------------ */
+:root {
+  --md-sys-surface: #ffffff;
+  --md-sys-surface-dim: #d9dde5;
+  --md-sys-surface-bright: #ffffff;
+  --md-sys-surface-container-lowest: #ffffff;
+  --md-sys-surface-container-low: #f8fafd;
+  --md-sys-surface-container: #f0f4f9;
+  --md-sys-surface-container-high: #e9eef6;
+  --md-sys-surface-container-highest: #e1e6ed;
+
+  --md-sys-on-surface: #1f1f1f;
+  --md-sys-on-surface-variant: #444746;
+
+  --md-sys-outline: #747775;
+  --md-sys-outline-variant: #dadce0;
+
+  --md-sys-primary: #0b57d0;
+  --md-sys-on-primary: #ffffff;
+  --md-sys-primary-container: #d3e3fd;
+  --md-sys-on-primary-container: #041e49;
+
+  --md-sys-secondary: #00639b;
+  --md-sys-on-secondary: #ffffff;
+  --md-sys-secondary-container: #c2e7ff;
+  --md-sys-on-secondary-container: #004a77;
+
+  --md-sys-tertiary: #7d5260;
+  --md-sys-on-tertiary: #ffffff;
+  --md-sys-tertiary-container: #ffd8e4;
+  --md-sys-on-tertiary-container: #31111d;
+
+  --md-sys-error: #b3261e;
+  --md-sys-on-error: #ffffff;
+  --md-sys-error-container: #f9dedc;
+  --md-sys-on-error-container: #410e0b;
+
+  --md-sys-inverse-surface: #2f3033;
+  --md-sys-inverse-on-surface: #f2f2f2;
+  --md-sys-inverse-primary: #a8c7fa;
+
+  --md-sys-scrim: #000000;
+  --md-sys-shadow: #000000;
+
+  /* M3 shape scale */
+  --md-shape-xs: 4px;
+  --md-shape-sm: 8px;
+  --md-shape-md: 12px;
+  --md-shape-lg: 16px;
+  --md-shape-xl: 24px;
+  --md-shape-xxl: 28px;
+
+  /* M3 emphasized motion */
+  --md-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-ease-emphasized-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --md-ease-emphasized-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Dark theme (Google Material dark scheme)                            */
+/* ------------------------------------------------------------------ */
+.dark {
+  --md-sys-surface: #131314;
+  --md-sys-surface-dim: #131314;
+  --md-sys-surface-bright: #37393b;
+  --md-sys-surface-container-lowest: #0e0f11;
+  --md-sys-surface-container-low: #171819;
+  --md-sys-surface-container: #1e1f20;
+  --md-sys-surface-container-high: #26282a;
+  --md-sys-surface-container-highest: #2f3134;
+
+  --md-sys-on-surface: #e3e3e3;
+  --md-sys-on-surface-variant: #c4c7c5;
+
+  --md-sys-outline: #8e918f;
+  --md-sys-outline-variant: #444746;
+
+  --md-sys-primary: #a8c7fa;
+  --md-sys-on-primary: #062e6f;
+  --md-sys-primary-container: #0842a0;
+  --md-sys-on-primary-container: #d3e3fd;
+
+  --md-sys-secondary: #9acbeb;
+  --md-sys-on-secondary: #00344b;
+  --md-sys-secondary-container: #004a77;
+  --md-sys-on-secondary-container: #c2e7ff;
+
+  --md-sys-tertiary: #eab7c5;
+  --md-sys-on-tertiary: #3e1122;
+  --md-sys-tertiary-container: #633b48;
+  --md-sys-on-tertiary-container: #ffd8e4;
+
+  --md-sys-error: #f2b8b5;
+  --md-sys-on-error: #601410;
+  --md-sys-error-container: #8c1d18;
+  --md-sys-on-error-container: #f9dedc;
+
+  --md-sys-inverse-surface: #f2f2f2;
+  --md-sys-inverse-on-surface: #2f3033;
+  --md-sys-inverse-primary: #0b57d0;
+
+  --md-sys-scrim: #000000;
+  --md-sys-shadow: #000000;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tailwind theme mapping (runtime-variable aware)                     */
+/* ------------------------------------------------------------------ */
+@theme inline {
+  --color-surface: var(--md-sys-surface);
+  --color-surface-dim: var(--md-sys-surface-dim);
+  --color-surface-bright: var(--md-sys-surface-bright);
+  --color-surface-container-lowest: var(--md-sys-surface-container-lowest);
+  --color-surface-container-low: var(--md-sys-surface-container-low);
+  --color-surface-container: var(--md-sys-surface-container);
+  --color-surface-container-high: var(--md-sys-surface-container-high);
+  --color-surface-container-highest: var(--md-sys-surface-container-highest);
+
+  --color-on-surface: var(--md-sys-on-surface);
+  --color-on-surface-variant: var(--md-sys-on-surface-variant);
+
+  --color-outline: var(--md-sys-outline);
+  --color-outline-variant: var(--md-sys-outline-variant);
+
+  --color-primary: var(--md-sys-primary);
+  --color-on-primary: var(--md-sys-on-primary);
+  --color-primary-container: var(--md-sys-primary-container);
+  --color-on-primary-container: var(--md-sys-on-primary-container);
+
+  --color-secondary: var(--md-sys-secondary);
+  --color-on-secondary: var(--md-sys-on-secondary);
+  --color-secondary-container: var(--md-sys-secondary-container);
+  --color-on-secondary-container: var(--md-sys-on-secondary-container);
+
+  --color-tertiary: var(--md-sys-tertiary);
+  --color-on-tertiary: var(--md-sys-on-tertiary);
+  --color-tertiary-container: var(--md-sys-tertiary-container);
+  --color-on-tertiary-container: var(--md-sys-on-tertiary-container);
+
+  --color-error: var(--md-sys-error);
+  --color-on-error: var(--md-sys-on-error);
+  --color-error-container: var(--md-sys-error-container);
+  --color-on-error-container: var(--md-sys-on-error-container);
+
+  --color-inverse-surface: var(--md-sys-inverse-surface);
+  --color-inverse-on-surface: var(--md-sys-inverse-on-surface);
+  --color-inverse-primary: var(--md-sys-inverse-primary);
+
+  --color-scrim: var(--md-sys-scrim);
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+
+  --ease-emphasized: var(--md-ease-emphasized);
+  --ease-emphasized-accel: var(--md-ease-emphasized-accel);
+  --ease-emphasized-decel: var(--md-ease-emphasized-decel);
+
+  --font-sans: "Roboto", "Google Sans Text", system-ui, -apple-system, "Segoe UI",
+    "Helvetica Neue", Arial, sans-serif;
+}
