@@ -30,7 +30,7 @@ installed, it works with the network completely off.
 | Animated M3 landing page (hero dropzone, features, privacy, developer profile) | `feat/landing-privacy-developer` | ✅ Merged |
 | PDF core engine + Web Workers (unlock/encrypt AES-256, merge/split/compress) | `feat/pdf-core-password-engine` | ✅ Merged |
 | Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | ✅ Merged |
-| Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | Planned |
+| Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | ✅ Merged |
 | `pdf.solveran.com` custom domain verification | — | Final step |
 
 ## Landing page
@@ -102,6 +102,30 @@ desktop and drawer-based below `lg`/`xl`.
 - **Export** — pdf-lib vector drawing with MediaBox-aware positioning and
   rotation compensation; real AcroForm fields with entered values; real Link
   annotations; blank pages sized from neighbors; `-edited.pdf` download.
+
+## Conversions & OCR
+
+- **PDF → images** (`imageExportService`) — pages render at 1–4× DPI to
+  PNG/JPEG (JPEG flattened onto white, quality 0.1–1) and download as a ZIP
+  with ordered names (`page-001.png…`). The canvas raster is browser-only;
+  packaging/selection logic runs in CI with a mocked renderer.
+- **Images → PDF** (`imageImportService`) — PNG/JPEG/WebP → PDF with
+  A4/Letter/fit-to-image pages, auto orientation (landscape for wide
+  images), and margins. WebP converts via canvas in the browser; a typed
+  error guides node environments.
+- **Client-side OCR** (`ocrService`) — pages raster to canvas and recognize
+  in tesseract.js's own Web Worker; language data + WASM are cached by the
+  service worker (CacheFirst, `cdn-engines`) for offline reuse. Output:
+  per-page text + confidence, assembled TXT download. The orchestration
+  contract (page selection, progress callbacks, assembly, typed errors) is
+  CI-tested against a mocked tesseract; real recognition is verified live.
+- **Editor toolbar** — "Images" exports the current document as a PNG ZIP;
+  "OCR" recognizes the current page and downloads TXT. Shortcuts:
+  Ctrl/⌘+O open · Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z / Y redo · Ctrl/⌘+S
+  export.
+- **Regression pipeline** — `tests/regression/full-pipeline.test.ts` chains
+  merge → split → watermark → page numbers → compress → encrypt → unlock
+  with content verification, exactly as a user session crosses tools.
 
 Animations are Framer Motion under **strict LazyMotion** with a never-gate guarantee: sections
 render fully visible by default and hand over to the animation runtime only after the
@@ -224,7 +248,7 @@ scripts/
 
 ### Test coverage
 
-353 tests across 24 suites (plus one browser-only redaction check exercised at deployment), all green:
+372 tests across 26 suites (plus one browser-only redaction check exercised at deployment), all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
