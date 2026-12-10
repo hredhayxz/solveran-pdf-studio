@@ -42,6 +42,8 @@ installed, it works with the network completely off.
 | Existing AcroForm fields: detect, fill, re-create, flatten | `feat/forms` | ✅ Merged |
 | OCR searchable layer · image watermarks · per-file merge passwords | `feat/gaps` | ✅ Merged |
 | Verification: offline PWA, 120-page document, cross-browser smoke | `test/verification` | ✅ Merged |
+| Live defect hunt: inspector edits, image tool, signature placement, OCR worker | `fix/live-editing` | ✅ Merged |
+| Exhaustive live coverage suite (`npm run test:live`) | `test/coverage` | ✅ Merged |
 
 ## Landing page
 
@@ -200,6 +202,30 @@ page can deep-link into a tool without importing pdf-lib or qpdf.
 > Node test suite. `src/lib/pdf/qpdfModule.ts` now evaluates the glue with a
 > scoped `exports`, which works in both a window and a Web Worker.
 
+## Downloads — what format comes out
+
+| Action | File | Why |
+| --- | --- | --- |
+| Editor **Export PDF** | `<name>-edited.pdf` | Annotations are drawn as vectors; AcroForm fields are real fields; redacted pages are rasterised so the text is genuinely gone. |
+| Toolbox Unlock / Protect / Merge / Split (single) / Extract / Compress / Watermark / Page numbers | `.pdf` | Same bytes-in/bytes-out engines as the editor. |
+| Split (several ranges, every N, odd/even) | `.zip` | One PDF per group, nothing silently dropped. |
+| Editor **Images** and **Images → PDF** | `.zip` / `.pdf` | PNG pages in a ZIP; or images placed into a fresh PDF. |
+| OCR (plain text) | `.txt` | Text only, no document change. |
+| OCR (searchable) | `.pdf` | Original scan plus an invisible text layer. |
+
+Every editor and toolbox download is a real PDF (verified in the live suite by
+checking the `%PDF-` header of the downloaded file).
+
+## Live coverage suite
+
+`npm run test:live` runs 105 checks against the **deployed site** — every tool,
+every option, and the negative/boundary cases: zero-byte and renamed non-PDFs,
+wrong/correct/cancelled passwords, all eight drawing tools, click tools, stamp
+presets, image insertion, signature draw+save+place, undo/redo depth, zoom
+clamps, page operations, AcroForm fill + flatten, true-redaction text removal,
+unlock/protect/merge/split/extract/compress/images/watermark/page-numbers/OCR,
+the offline PWA path, and the responsive matrix.
+
 ## Architecture
 
 ```
@@ -286,6 +312,7 @@ npm run build        # tsc -b && vite build
 npm run check:bundle # enforce <120 KB gzipped initial payload
 npm run test:e2e     # real Chromium against the built app (needs `npm run build` first)
 npm run test:e2e:cross # the same core flows in Chromium, Firefox and WebKit
+npm run test:live    # 105 checks against https://pdf.solveran.com
 npm run test:all     # tests → build → bundle gate → browser + cross-browser suites
 npm run icons        # regenerate PWA icons (pure-node PNG writer, no native deps)
 npm run icons:material  # regenerate the icon set from Material Symbols path data
@@ -335,7 +362,7 @@ e2e/
 
 ### Test coverage
 
-456 tests across 32 suites, plus 78 real-browser checks, all green:
+459 tests across 32 suites, plus 80 browser checks, 18 cross-browser checks and 105 live checks, all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
@@ -412,7 +439,7 @@ e2e/
 
 ### Browser suite (`npm run test:e2e`)
 
-78 checks against the built app in real Chromium: landing render, opening a 3-page PDF
+80 checks against the built app in real Chromium: landing render, opening a 3-page PDF
 (raster pixels verified), drawing pen/rectangle/text/stamp, undo/redo depth, editing
 existing page text, export → re-parse with pdf-lib, page rotate/duplicate/delete, fake-PDF
 handling, the theme cycle with reload persistence, redaction (the exported page loses its

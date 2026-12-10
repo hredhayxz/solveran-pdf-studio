@@ -123,6 +123,13 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
     }
     if (!dataUrl) return;
     await saveSignature(name, dataUrl);
+    try {
+      // Make the signature just created the active one, so the very next page
+      // click places it (previously only *reusing* a saved entry did this).
+      window.localStorage.setItem(LAST_SIGNATURE_KEY, dataUrl);
+    } catch {
+      /* Storage unavailable: placement will ask again. */
+    }
     onClose();
   };
 

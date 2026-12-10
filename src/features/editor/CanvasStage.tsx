@@ -17,6 +17,7 @@ import {
   getSourcePassword,
   removeAnnotation,
   selectAnnotation,
+  setError,
   setZoom,
   updateAnnotation,
   useEditor,
@@ -198,6 +199,11 @@ function createClickAnnotation(tool: ToolId, point: Point): Annotation | null {
         dataUrl = localStorage.getItem('solveran-last-signature') ?? '';
       } catch {
         dataUrl = '';
+      }
+      if (tool === 'signature' && !dataUrl) {
+        // Without a saved signature this would place an invisible annotation.
+        setError('Draw, type or upload a signature first, then click the page.');
+        return null;
       }
       return { ...base, kind: tool, dataUrl, width: 150, height: 60 };
     default:

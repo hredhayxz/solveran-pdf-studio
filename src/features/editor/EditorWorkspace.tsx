@@ -7,7 +7,6 @@ import { useEditor, loadDocument, setError, closeDocument } from './store';
 import { Icon } from '../../components/icons';
 import { Dropzone } from '../../components/landing/Dropzone';
 import { SignatureDialog } from './SignatureDialog';
-import { setTool } from './store';
 import type { ToolId } from './types';
 
 /**
@@ -36,6 +35,9 @@ export function EditorWorkspace({
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [passwordMode, setPasswordMode] = useState(false);
+  /** Open once when the signature tool is chosen; closing keeps the tool. */
+  const [signaturePrompt, setSignaturePrompt] = useState(false);
+  const previousTool = useRef<ToolId>(state.tool);
   const pendingRef = useRef<PendingFile | null>(null);
 
   useEffect(() => {
@@ -53,6 +55,26 @@ export function EditorWorkspace({
         }
       });
   }, [pendingFile, onConsumed]);
+
+  // On screens where the inspector is not docked (below xl), selecting an
+  // annotation opens the Properties drawer automatically — otherwise a click
+  // looks like it did nothing because the controls are off-screen.
+  // Prompt for a signature when the tool is activated, not on every render.
+  // Closing the prompt leaves the tool active so the next page click places
+  // the signature — otherwise choosing and placing could never both happen.
+  useEffect(() => {
+    if (state.tool === 'signature' && previousTool.current !== 'signature') {
+      setSignaturePrompt(true);
+    }
+    previousTool.current = state.tool;
+  }, [state.tool]);
+
+  const selectedAnnotationId = state.selectedAnnotationId;
+  useEffect(() => {
+    if (!selectedAnnotationId) return;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (window.matchMedia('(max-width: 1279px)').matches) setInspectorOpen(true);
+  }, [selectedAnnotationId]);
 
   const retryWithPassword = async (): Promise<void> => {
     const file = pendingRef.current;
@@ -170,10 +192,9 @@ export function EditorWorkspace({
         </div>
       )}
 
-      {/* Signature vault dialog: opens when the signature tool is active. */}
-      {state.tool === 'signature' && (
-        <SignatureDialog onClose={() => setTool('select')} />
-      )}
+      {/* Signature vault dialog: opens when the tool is chosen, closes on
+          pick/save while the tool stays active for placement. */}
+      {signaturePrompt && <SignatureDialog onClose={() => setSignaturePrompt(false)} />}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Thumbnail rail: docked on desktop, drawer on smaller screens. */}

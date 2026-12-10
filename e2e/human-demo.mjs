@@ -113,7 +113,7 @@ await step('edit an existing line of text', async () => {
 await step('type the replacement wording', async () => {
   const field = page.getByLabel('Annotation text');
   await field.click();
-  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Meta+A');
   await page.keyboard.type('Quarterly Report — EDITED', { delay: 40 });
   await sleep(500);
 });
@@ -136,16 +136,13 @@ await step('draw freehand ink', async () => {
   await sleep(300);
 });
 
-await step('place an image and replace it with a real PNG', async () => {
+await step('insert a real image with the image tool', async () => {
   await click('button', 'Insert image');
+  const chooserPromise = page.waitForEvent('filechooser', { timeout: 15000 });
   await canvasClick(0.62, 0.2);
-  await sleep(500);
-  const replace = page.getByLabel('Replace image');
-  if (await replace.count()) {
-    const input = replace.locator('input[type=file]');
-    await input.setInputFiles(join(here, 'fixtures', 'tiny.png'));
-    await sleep(700);
-  }
+  const chooser = await chooserPromise;
+  await chooser.setFiles(join(here, 'fixtures', 'tiny.png'));
+  await sleep(900);
 });
 
 await step('fill the PDF form field', async () => {

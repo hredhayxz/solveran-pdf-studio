@@ -61,6 +61,17 @@ const TOOLS: readonly ToolDef[] = [
 
 const ZOOM_STEP = 0.25;
 
+/** What the current tool does, shown next to it. */
+const TOOL_HINTS: Partial<Record<ToolId, string>> = {
+  text: 'Click text on the page to edit it — or empty space to add a box',
+  image: 'Click the page, then choose an image',
+  signature: 'Pick a signature, then click where it should go',
+  redact: 'Drag over content to remove it permanently',
+  whiteout: 'Drag over content to cover it',
+  pen: 'Drag to draw',
+  highlighter: 'Drag to highlight',
+};
+
 /** `-edited` download name for the current document ('report.pdf' → 'report-edited.pdf'). */
 function editedFilename(name: string): string {
   const stem = name.replace(/\.pdf$/i, '');
@@ -268,6 +279,17 @@ export function EditorToolbar() {
       })}
 
       <span className="mx-1 h-6 w-px shrink-0 bg-outline-variant" aria-hidden="true" />
+
+      {/* One line that says what the active tool will do, so a click never
+          feels like a no-op. */}
+      {TOOL_HINTS[state.tool] && (
+        <p
+          data-testid="tool-hint"
+          className="shrink-0 whitespace-nowrap px-2 text-xs text-on-surface-variant"
+        >
+          {TOOL_HINTS[state.tool]}
+        </p>
+      )}
 
       <button
         type="button"

@@ -321,6 +321,8 @@ describe('SignatureDialog', () => {
     const entry = saved.find((candidate) => candidate.name === 'Sig PNG');
     expect(entry).toBeDefined();
     expect(entry!.dataUrl.startsWith('data:image/png')).toBe(true);
+    // Saving also arms placement for the very next page click.
+    expect(window.localStorage.getItem('solveran-last-signature')).toBe(entry!.dataUrl);
   });
 
   it('reusing a saved signature stores its DATA URL, not its vault id', async () => {

@@ -124,11 +124,10 @@ export async function recognizePdf(
   const language = options.language ?? 'eng';
   const scale = options.scale ?? 2;
   const tesseract = await loadTesseract();
-  const worker = await tesseract.createWorker(language, 1, {
-    // Keep tesseract's own worker pool at 1 — OCR is sequential per page.
-    workerPath: undefined,
-    logger: undefined,
-  });
+  // No option overrides: tesseract resolves its own worker/core/lang URLs
+  // (pinned CDN paths). Passing `workerPath: undefined` used to overwrite the
+  // default with undefined, and the worker died on importScripts('undefined').
+  const worker = await tesseract.createWorker(language, 1, {});
 
   try {
     const pages: OcrPageResult[] = [];

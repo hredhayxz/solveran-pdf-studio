@@ -24,9 +24,9 @@ tests, and ship it.
 These pass today and the agent should not regress them:
 
 - `npm run typecheck` — clean.
-- `npm run test` — **456 tests / 32 suites** (1 skipped by design).
+- `npm run test` — **459 tests / 32 suites** (1 skipped by design).
 - `npm run build` + `npm run check:bundle` — initial payload **110.8 KB gzipped**, budget 120 KB.
-- `npm run test:e2e` — **78 checks** in real Chromium, including the flows that unit tests
+- `npm run test:e2e` — **80 checks** in real Chromium, including the flows that unit tests
   cannot see: canvas rasterisation, the qpdf WASM engine, downloads, and the responsive matrix.
 
 Recently fixed (do not reintroduce):
@@ -72,6 +72,10 @@ npm run check:bundle
 
 # 3. Real browser
 npm run test:e2e          # starts vite preview on :4321 and drives Chromium
+npm run test:e2e:cross    # Chromium + Firefox + WebKit
+
+# 4. The deployed site itself
+npm run test:live         # 105 checks, every tool and edge case, against production
 
 # 4. Inspect evidence
 open e2e/artifacts/        # screenshots + report.json from the last run
@@ -203,10 +207,11 @@ NON-NEGOTIABLE RULES
 START HERE (every session)
   npm ci
   npm run typecheck
-  npm run test          # 456 tests / 32 suites — must be green
+  npm run test          # 459 tests / 32 suites — must be green
   npm run build
   npm run check:bundle  # 110.8 KB gzipped, budget 120 KB
-  npm run test:e2e      # 78 checks in real Chromium — must be green
+  npm run test:e2e      # 80 checks in real Chromium — must be green
+  npm run test:live     # 105 checks against the deployed site — must be green
 
 If anything above is red, stop and fix that first.
 

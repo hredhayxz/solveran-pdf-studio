@@ -293,8 +293,21 @@ describe('PageCanvas', () => {
     expect(link.height).toBe(16);
   });
 
-  it('commits a default 150x60 signature placeholder without image data', () => {
+  it('refuses an invisible signature and explains what to do first', () => {
     const { pageId, canvas } = mountPageCanvas();
+    window.localStorage.removeItem('solveran-last-signature');
+    act(() => setTool('signature'));
+
+    drag(canvas, { clientX: 100, clientY: 100 }, { clientX: 100, clientY: 100 });
+
+    // A signature with no image renders nothing, so it must not be committed.
+    expect(getAnnotationsFor(pageId)).toHaveLength(0);
+    expect(getEditorState().error).toMatch(/signature/i);
+  });
+
+  it('places a signature once one is saved', () => {
+    const { pageId, canvas } = mountPageCanvas();
+    window.localStorage.setItem('solveran-last-signature', 'data:image/png;base64,AAAA');
     act(() => setTool('signature'));
 
     drag(canvas, { clientX: 100, clientY: 100 }, { clientX: 100, clientY: 100 });
@@ -304,7 +317,7 @@ describe('PageCanvas', () => {
     expect(annotations[0]!.kind).toBe('signature');
     expect(annotations[0]!.width).toBe(150);
     expect(annotations[0]!.height).toBe(60);
-    expect((annotations[0] as ImageAnnotation).dataUrl).toBe('');
+    expect((annotations[0] as ImageAnnotation).dataUrl).toContain('data:image/png');
   });
 
   it('maps pointer coordinates through the active zoom factor', () => {

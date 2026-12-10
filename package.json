@@ -18,7 +18,9 @@
     "test:all": "npm run test && npm run build && npm run check:bundle && npm run test:e2e && npm run test:e2e:cross",
     "icons:material": "node scripts/fetch-material-icons.mjs",
     "master-prompt:pdf": "node scripts/md-to-pdf.mjs docs/LIVE-TEST-MASTER-PROMPT.md docs/LIVE-TEST-MASTER-PROMPT.pdf \"Solveran PDF Studio - Live-test master prompt\"",
-    "test:e2e:cross": "E2E_SCRIPT=e2e/cross-browser.mjs E2E_PORT=4324 node e2e/run.mjs"
+    "test:e2e:cross": "E2E_SCRIPT=e2e/cross-browser.mjs E2E_PORT=4324 node e2e/run.mjs",
+    "test:live": "node e2e/coverage.mjs https://pdf.solveran.com",
+    "test:e2e:all": "npm run test:e2e && npm run test:e2e:cross && npm run test:live"
   },
   "dependencies": {
     "framer-motion": "^12.0.0",
