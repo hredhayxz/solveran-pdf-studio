@@ -1,12 +1,15 @@
 import { Icon } from '../icons';
 import type { IconName } from '../icons';
 import { FEATURED_TOOLS } from '../../lib/tools';
+import { TOOLBOX_BY_CATALOG_TOOL, requestToolbox } from '../../features/tools/catalog';
 import { Dropzone } from './Dropzone';
 
 /**
  * Landing hero: the trust-first pitch (privacy pills, zero-upload headline)
- * with the drop zone as the single call to action, plus quick-launch chips
- * driven by the shared featured-tool catalog.
+ * with the drop zone as the primary call to action and the toolbox as the
+ * secondary one, plus quick-launch chips driven by the shared tool catalog.
+ * Chips open the matching toolbox tool when one exists, and otherwise scroll
+ * to the features grid.
  */
 
 const TRUST_PILLS: ReadonlyArray<{ icon: IconName; label: string }> = [
@@ -15,7 +18,15 @@ const TRUST_PILLS: ReadonlyArray<{ icon: IconName; label: string }> = [
   { icon: 'bolt', label: 'Unlimited Pages' },
 ];
 
-export function Hero() {
+export function Hero({ onOpenToolbox }: { onOpenToolbox?: () => void }) {
+  /** Chip click: deep-link into the toolbox, or fall through to the grid. */
+  const onChip = (toolId: string, event: React.MouseEvent<HTMLAnchorElement>): void => {
+    const toolboxId = TOOLBOX_BY_CATALOG_TOOL[toolId as keyof typeof TOOLBOX_BY_CATALOG_TOOL];
+    if (!toolboxId) return; // No toolbox tool: let the #features anchor work.
+    event.preventDefault();
+    requestToolbox(toolboxId);
+  };
+
   return (
     <section
       id="top"
@@ -46,6 +57,20 @@ export function Hero() {
       </p>
 
       <Dropzone className="mt-8 max-w-3xl" />
+      {onOpenToolbox && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onOpenToolbox}
+            className="m3-state inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary-container px-5 text-sm font-medium text-on-secondary-container"
+          >
+            <Icon name="properties" size={18} /> Open the Toolbox
+          </button>
+          <p className="flex items-center text-xs text-on-surface-variant">
+            Unlock, merge, split, compress, watermark — no editor needed.
+          </p>
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-2">
         <p className="sr-only">Quick launch</p>
         {FEATURED_TOOLS.map((tool) => (
@@ -53,6 +78,7 @@ export function Hero() {
             key={tool.id}
             href="#features"
             aria-label={`Learn about ${tool.name}`}
+            onClick={(event) => onChip(tool.id, event)}
             className="m3-state inline-flex min-h-9 items-center gap-2 rounded-full border border-outline-variant bg-surface-container-low px-4 text-sm text-on-surface-variant transition-colors ease-emphasized hover:text-on-surface"
           >
             <Icon name={tool.icon as IconName} size={16} />

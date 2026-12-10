@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { FeaturesGrid } from '../../src/components/landing/FeaturesGrid';
 import { TOOLS, TOOL_CATEGORIES } from '../../src/lib/tools';
+import { TOOLBOX_BY_CATALOG_TOOL } from '../../src/features/tools/catalog';
 
 /**
  * FeaturesGrid is fully data-driven from the shared tool catalog, so these
  * tests double as a landing/catalog contract check: whatever lands in
  * `TOOLS` must render with its name, description, category and icon.
+ *
+ * Cards whose tool has a toolbox screen are buttons that open that tool; the
+ * editor-only tools stay presentational articles. Both shapes are covered
+ * here so a card can never silently lose its affordance.
  */
 
 describe('FeaturesGrid', () => {
@@ -29,25 +34,56 @@ describe('FeaturesGrid', () => {
     expect(screen.getByText('Everything in one studio')).toBeInTheDocument();
   });
 
-  it('renders one labelled article per catalog tool with matching data-tool-id', () => {
+  it('renders exactly one card per catalog tool with matching data-tool-id', () => {
     const { container } = render(<FeaturesGrid />);
-    const articles = container.querySelectorAll('article[data-tool-id]');
-    expect(articles).toHaveLength(TOOLS.length);
+    const cards = container.querySelectorAll('[data-tool-id]');
+    expect(cards).toHaveLength(TOOLS.length);
     for (const tool of TOOLS) {
-      expect(
-        container.querySelector(`article[data-tool-id="${tool.id}"]`),
-      ).not.toBeNull();
+      expect(container.querySelectorAll(`[data-tool-id="${tool.id}"]`)).toHaveLength(1);
     }
   });
 
-  it('exposes every tool name as its accessible name and as an h3 card title', () => {
-    render(<FeaturesGrid />);
+  it('renders toolbox-backed cards as buttons and editor-only cards as articles', () => {
+    const { container } = render(<FeaturesGrid />);
     for (const tool of TOOLS) {
-      const card = screen.getByRole('article', { name: tool.name });
-      expect(card).toBeInTheDocument();
-      const title = screen.getByRole('heading', { level: 3, name: tool.name });
-      expect(title).toBeInTheDocument();
-      expect(card).toContainElement(title);
+      const card = container.querySelector(`[data-tool-id="${tool.id}"]`)!;
+      const expectedTag = TOOLBOX_BY_CATALOG_TOOL[tool.id] ? 'BUTTON' : 'ARTICLE';
+      expect(card.tagName, `${tool.id} should render a <${expectedTag.toLowerCase()}>`).toBe(
+        expectedTag,
+      );
+    }
+  });
+
+  it('opens the matching toolbox tool when an actionable card is clicked', () => {
+    const onOpenTool = vi.fn();
+    render(<FeaturesGrid onOpenTool={onOpenTool} />);
+    for (const tool of TOOLS) {
+      const target = TOOLBOX_BY_CATALOG_TOOL[tool.id];
+      if (!target) continue;
+      fireEvent.click(screen.getByRole('button', { name: `Open the ${tool.name} tool` }));
+      expect(onOpenTool).toHaveBeenCalledWith(target);
+    }
+  });
+
+  it('shows a category chip on every card and covers every catalog category', () => {
+    const { container } = render(<FeaturesGrid />);
+    for (const tool of TOOLS) {
+      const card = container.querySelector(`[data-tool-id="${tool.id}"]`)!;
+      expect(card.textContent).toContain(tool.category);
+    }
+    for (const category of new Set(TOOL_CATEGORIES)) {
+      expect(screen.getAllByText(category).length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('exposes every tool name as a heading inside its card', () => {
+    const { container } = render(<FeaturesGrid />);
+    for (const tool of TOOLS) {
+      const card = container.querySelector(`[data-tool-id="${tool.id}"]`)!;
+      const title = Array.from(card.querySelectorAll('h3')).find(
+        (heading) => heading.textContent === tool.name,
+      );
+      expect(title, `${tool.id} missing <h3>`).toBeTruthy();
     }
   });
 
@@ -55,15 +91,6 @@ describe('FeaturesGrid', () => {
     render(<FeaturesGrid />);
     for (const tool of TOOLS) {
       expect(screen.getByText(tool.description)).toBeInTheDocument();
-    }
-  });
-
-  it('tags each card with a category chip covering every distinct catalog category', () => {
-    const { container } = render(<FeaturesGrid />);
-    const chips = container.querySelectorAll('article span');
-    expect(chips).toHaveLength(TOOLS.length);
-    for (const category of new Set(TOOL_CATEGORIES)) {
-      expect(screen.getAllByText(category).length).toBeGreaterThanOrEqual(1);
     }
   });
 
@@ -77,13 +104,14 @@ describe('FeaturesGrid', () => {
 
   it('shows exactly one decorative icon inside an M3 badge on every card', () => {
     const { container } = render(<FeaturesGrid />);
-    const icons = container.querySelectorAll('article svg');
-    expect(icons).toHaveLength(TOOLS.length);
-    for (const icon of icons) {
-      // Each icon sits inside the primary-container icon badge...
+    for (const tool of TOOLS) {
+      const card = container.querySelector(`[data-tool-id="${tool.id}"]`)!;
+      const icons = card.querySelectorAll('svg');
+      expect(icons, `${tool.id} icon count`).toHaveLength(1);
+      const icon = icons[0]!;
       const badge = icon.closest('div');
       expect(badge?.classList.contains('bg-primary-container')).toBe(true);
-      // ...and is hidden from assistive tech (the card name carries meaning).
+      // Hidden from assistive tech (the card name carries meaning).
       expect(icon.getAttribute('aria-hidden')).toBe('true');
     }
   });

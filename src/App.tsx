@@ -14,16 +14,27 @@ import { Footer } from './components/landing/Footer';
 const EditorWorkspace = lazy(() =>
   import('./features/editor/EditorWorkspace').then((m) => ({ default: m.EditorWorkspace })),
 );
+// Same deal for the toolbox: its panels pull the qpdf/pdf-lib engines, which
+// must never sit in the landing page's entry bundle.
+const ToolsWorkspace = lazy(() =>
+  import('./features/tools/ToolsWorkspace').then((m) => ({ default: m.ToolsWorkspace })),
+);
 import type { PendingFile } from './features/editor/EditorWorkspace';
+import type { ToolboxToolId } from './features/tools/catalog';
+import { Icon } from './components/icons';
+
+type View = 'landing' | 'editor' | 'tools';
 
 /**
- * Solveran PDF Studio: landing page ⇄ editor workspace. A PDF opened from
- * the hero dropzone (or the `solveran:open-pdf` event) switches to the
- * editor; closing it returns to the landing experience.
+ * Solveran PDF Studio: landing page ⇄ editor workspace ⇄ toolbox. A PDF
+ * opened from the hero dropzone (or the `solveran:open-pdf` event) switches
+ * to the editor; the toolbox hosts the quick-action tools that work on a file
+ * without opening a document.
  */
 export default function App() {
-  const [view, setView] = useState<'landing' | 'editor'>('landing');
+  const [view, setView] = useState<View>('landing');
   const [pendingFile, setPendingFile] = useState<PendingFile | null>(null);
+  const [toolboxTool, setToolboxTool] = useState<ToolboxToolId>('unlock');
 
   useEffect(() => {
     const onOpenPdf = async (event: Event): Promise<void> => {
@@ -32,14 +43,28 @@ export default function App() {
       setPendingFile({ bytes: new Uint8Array(buffer), name: file.name });
       setView('editor');
     };
+    // Landing cards and quick-launch chips deep-link into one toolbox tool.
+    const onOpenTool = (event: Event): void => {
+      const detail = (event as CustomEvent<ToolboxToolId>).detail;
+      if (detail) setToolboxTool(detail);
+      setView('tools');
+    };
     window.addEventListener('solveran:open-pdf', onOpenPdf as EventListener);
-    return () => window.removeEventListener('solveran:open-pdf', onOpenPdf as EventListener);
+    window.addEventListener('solveran:open-tool', onOpenTool as EventListener);
+    return () => {
+      window.removeEventListener('solveran:open-pdf', onOpenPdf as EventListener);
+      window.removeEventListener('solveran:open-tool', onOpenTool as EventListener);
+    };
   }, []);
 
   const consumePending = useCallback(() => setPendingFile(null), []);
-  const closeEditor = useCallback(() => {
+  const closeWorkspace = useCallback(() => {
     setView('landing');
     setPendingFile(null);
+  }, []);
+  const openToolbox = useCallback((tool?: ToolboxToolId) => {
+    if (tool) setToolboxTool(tool);
+    setView('tools');
   }, []);
 
   return (
@@ -48,11 +73,11 @@ export default function App() {
         <header className="app-bar sticky top-0 z-40 border-b border-outline-variant bg-surface-container-low">
           <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
             <a
-              href={view === 'editor' ? undefined : '#top'}
+              href={view === 'landing' ? '#top' : undefined}
               onClick={(event) => {
-                if (view === 'editor') {
+                if (view !== 'landing') {
                   event.preventDefault();
-                  closeEditor();
+                  closeWorkspace();
                 }
               }}
               className="m3-state flex min-h-11 min-w-0 items-center gap-3 rounded-full py-1 pl-1 pr-4"
@@ -67,20 +92,43 @@ export default function App() {
               </span>
             </a>
             <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+              {view === 'landing' && (
+                <button
+                  type="button"
+                  onClick={() => openToolbox()}
+                  className="m3-state hidden min-h-11 items-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant sm:inline-flex"
+                >
+                  <Icon name="properties" size={18} /> Toolbox
+                </button>
+              )}
               <InstallAppButton />
               <ThemeToggle />
             </div>
           </div>
         </header>
 
-        {view === 'landing' ? (
+        {view === 'landing' && (
           <main id="top">
-            <Hero />
-            <FeaturesGrid />
+            <Hero onOpenToolbox={() => openToolbox()} />
+            <FeaturesGrid onOpenTool={openToolbox} />
             <PrivacySection />
             <DeveloperSection />
           </main>
-        ) : (
+        )}
+
+        {view === 'tools' && (
+          <Suspense
+            fallback={
+              <div className="flex flex-1 items-center justify-center p-10 text-on-surface-variant">
+                Preparing the toolbox…
+              </div>
+            }
+          >
+            <ToolsWorkspace initialTool={toolboxTool} onClose={closeWorkspace} />
+          </Suspense>
+        )}
+
+        {view === 'editor' && (
           <Suspense
             fallback={
               <div className="flex flex-1 items-center justify-center p-10 text-on-surface-variant">
@@ -91,12 +139,12 @@ export default function App() {
             <EditorWorkspace
               pendingFile={pendingFile}
               onConsumed={consumePending}
-              onClosed={closeEditor}
+              onClosed={closeWorkspace}
             />
           </Suspense>
         )}
 
-        {view === 'landing' && <Footer />}
+        {view === 'landing' && <Footer onOpenToolbox={() => openToolbox()} />}
       </div>
     </AppLazyMotion>
   );

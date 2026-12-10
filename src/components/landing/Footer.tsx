@@ -1,11 +1,12 @@
 import { TOOL_CATEGORIES } from '../../lib/tools';
 import { setThemePreference, useTheme } from '../../lib/theme';
+import { TOOLBOX_BY_CATEGORY, requestToolbox } from '../../features/tools/catalog';
 import type { ThemePreference } from '../../lib/theme';
 
 /**
  * Footer: navigation, privacy summary, keyboard-shortcut guide, and the M3
  * segmented theme switcher (System / Light / Dark) mirroring the header
- * toggle.
+ * toggle. Category links open the toolbox on a representative tool.
  */
 
 const THEME_OPTIONS: readonly ThemePreference[] = ['system', 'light', 'dark'];
@@ -17,7 +18,7 @@ const SHORTCUTS: ReadonlyArray<[string, string]> = [
   ['Ctrl/⌘ + S', 'Download'],
 ];
 
-export function Footer() {
+export function Footer({ onOpenToolbox }: { onOpenToolbox?: () => void }) {
   const { preference } = useTheme();
 
   return (
@@ -42,16 +43,25 @@ export function Footer() {
           <nav aria-label="Tool categories">
             <p className="text-sm font-semibold">Tools</p>
             <ul className="mt-3 space-y-2">
-              {TOOL_CATEGORIES.map((category) => (
-                <li key={category}>
-                  <a
-                    href="#features"
-                    className="m3-state inline-flex min-h-11 items-center rounded-sm text-sm text-on-surface-variant hover:text-on-surface"
-                  >
-                    {category}
-                  </a>
-                </li>
-              ))}
+              {TOOL_CATEGORIES.map((category) => {
+                const toolboxId = TOOLBOX_BY_CATEGORY[category];
+                return (
+                  <li key={category}>
+                    <a
+                      href="#features"
+                      onClick={(event) => {
+                        if (!toolboxId) return; // 'Editor' has no toolbox screen.
+                        event.preventDefault();
+                        if (onOpenToolbox) onOpenToolbox();
+                        else requestToolbox(toolboxId);
+                      }}
+                      className="m3-state inline-flex min-h-11 items-center rounded-sm text-sm text-on-surface-variant hover:text-on-surface"
+                    >
+                      {category}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </nav>
 
