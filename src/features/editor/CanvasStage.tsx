@@ -471,6 +471,13 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
   const drawRef = useRef<() => void>(() => undefined);
   const dragRef = useRef<ActiveDrag | null>(null);
   const [preview, setPreview] = useState<Annotation | null>(null);
+  /**
+   * Image tool: clicking the page opens a file picker and places the chosen
+   * image at that point, instead of dropping an invisible empty box the user
+   * has to discover how to fill.
+   */
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingImagePoint = useRef<Point | null>(null);
 
   const size = renderedSize(dims, rotation, zoom);
   const dpr = devicePixelRatioCapped();
@@ -684,6 +691,12 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
       }
     }
 
+    if (tool === 'image') {
+      pendingImagePoint.current = pagePoint;
+      imageInputRef.current?.click();
+      return;
+    }
+
     if (CLICK_TOOLS.has(tool)) {
       const annotation = createClickAnnotation(tool, pagePoint);
       if (annotation) addAnnotation(pageId, annotation);
@@ -772,9 +785,52 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
     setPreview(null);
   };
 
+  const handleImagePicked = (event: React.ChangeEvent<HTMLInputElement>): void => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    const point = pendingImagePoint.current;
+    pendingImagePoint.current = null;
+    if (!file || !point) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result ?? '');
+      if (!dataUrl.startsWith('data:image/')) return;
+      const image = new Image();
+      image.onload = () => {
+        // Keep the aspect ratio, but give tiny images a usable size.
+        const width = Math.min(240, Math.max(120, image.naturalWidth || 120));
+        const height =
+          width * ((image.naturalHeight || 120) / (image.naturalWidth || 120));
+        addAnnotation(pageId, {
+          id: nextAnnotationId(),
+          kind: 'image',
+          createdAt: Date.now(),
+          x: point.x,
+          y: point.y - height,
+          width,
+          height,
+          dataUrl,
+        } as Annotation);
+      };
+      image.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
   if (!page) return null;
 
   return (
+    <>
+    <input
+      ref={imageInputRef}
+      type="file"
+      accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
+      className="sr-only"
+      aria-hidden="true"
+      tabIndex={-1}
+      data-testid="page-image-input"
+      onChange={handleImagePicked}
+    />
     <canvas
       ref={canvasRef}
       data-testid="page-canvas"
@@ -788,6 +844,7 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
     />
+    </>
   );
 }
 
