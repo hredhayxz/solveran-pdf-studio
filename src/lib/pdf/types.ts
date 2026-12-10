@@ -82,6 +82,16 @@ export interface MergeResult {
   pageCount: number;
 }
 
+/** An image watermark: drawn centred, rotated like the text one. */
+export interface WatermarkImageOptions {
+  /** PNG or JPEG bytes. */
+  bytes: Uint8Array;
+  /** Fraction of the page width the image spans. Default 0.4. */
+  scale?: number;
+  /** 0–1. Defaults to the text watermark's 0.25. */
+  opacity?: number;
+}
+
 export interface WatermarkOptions {
   text: string;
   /** Degrees counter-clockwise; defaults to a diagonal 45. */
@@ -92,6 +102,8 @@ export interface WatermarkOptions {
   color?: string;
   /** Apply to all pages (default true) when false only the first page. */
   allPages?: boolean;
+  /** When set, an image watermark is drawn instead of the text. */
+  image?: WatermarkImageOptions;
 }
 
 export interface PageNumberOptions {

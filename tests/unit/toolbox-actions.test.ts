@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import {
   baseName,
   formatBytes,
@@ -343,11 +343,34 @@ describe('runWatermark', () => {
     expect(output!.detail).toContain('first page');
   });
 
+  it('draws an image watermark when one is supplied', async () => {
+    const pdf = await createSimplePdf(2);
+    const [output] = await runWatermark(
+      { name: 'draft.pdf', bytes: pdf },
+      { text: '', image: { bytes: TINY_PNG, scale: 0.5 } },
+    );
+    expect(output!.detail).toContain('Image watermark');
+    const doc = await PDFDocument.load(output!.bytes);
+    expect(doc.getPageCount()).toBe(2);
+    const xobjects = doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'));
+    expect(xobjects, 'expected an embedded image XObject').toBeDefined();
+  });
+
+  it('rejects a watermark image that is not PNG or JPEG', async () => {
+    const pdf = await createSimplePdf(1);
+    await expect(
+      runWatermark(
+        { name: 'a.pdf', bytes: pdf },
+        { text: '', image: { bytes: new Uint8Array([1, 2, 3, 4]) } },
+      ),
+    ).rejects.toThrow(/PNG or JPEG/i);
+  });
+
   it('requires watermark text', async () => {
     const pdf = await createSimplePdf(1);
     await expect(
       runWatermark({ name: 'a.pdf', bytes: pdf }, { text: '   ' }),
-    ).rejects.toThrow(/watermark text/i);
+    ).rejects.toThrow(/watermark text, or choose an image/i);
   });
 });
 

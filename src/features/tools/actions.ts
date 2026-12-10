@@ -296,22 +296,28 @@ export async function runImagesToPdf(
 /* Watermark + page numbers                                            */
 /* ------------------------------------------------------------------ */
 
+export interface WatermarkInput extends WatermarkOptions {
+  /** Optional image watermark; takes precedence over the text. */
+  image?: { bytes: Uint8Array; scale?: number; opacity?: number };
+}
+
 export async function runWatermark(
   input: ToolInput,
-  options: WatermarkOptions,
+  options: WatermarkInput,
 ): Promise<ToolOutput[]> {
   if (input.bytes.length === 0) throw new PdfParseError('The file is empty');
-  if (options.text.trim().length === 0) throw new Error('Enter the watermark text.');
+  if (!options.image && options.text.trim().length === 0) {
+    throw new Error('Enter the watermark text, or choose an image.');
+  }
+  const label = options.image ? 'Image watermark' : `“${options.text.trim()}”`;
+  const scope = options.allPages === false ? 'the first page only' : 'every page';
   try {
     const bytes = await addWatermark(input.bytes, options);
     return [
       {
         name: pdfName(input, 'watermarked'),
         bytes,
-        detail:
-          options.allPages === false
-            ? `“${options.text.trim()}” on the first page only.`
-            : `“${options.text.trim()}” on every page.`,
+        detail: `${label} on ${scope}.`,
       },
     ];
   } catch (error) {

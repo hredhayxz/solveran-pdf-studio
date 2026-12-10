@@ -393,6 +393,42 @@ function parseHexColor(hex?: string): { red: number; green: number; blue: number
  */
 export async function addWatermark(bytes: Uint8Array, options: WatermarkOptions): Promise<Uint8Array> {
   const doc = await loadDocument(bytes);
+  const targets = options.allPages === false ? doc.getPages().slice(0, 1) : doc.getPages();
+
+  if (options.image) {
+    const embedded = await embedWatermarkImage(doc, options.image.bytes);
+    const opacity = options.image.opacity ?? options.opacity ?? DEFAULT_WATERMARK_OPACITY;
+    const scale = Math.min(1, Math.max(0.05, options.image.scale ?? 0.4));
+    for (const page of targets) {
+      const box = page.getMediaBox();
+      const width = box.width * scale;
+      const height = width * (embedded.height / embedded.width);
+      // Centre the image, then rotate about the page centre so the watermark
+      // reads as a diagonal stamp like the text one does.
+      const angle = options.angle ?? DEFAULT_WATERMARK_ANGLE;
+      const drawRadians = ((angle - page.getRotation().angle) * Math.PI) / 180;
+      const x = box.x + (box.width - width) / 2;
+      const y = box.y + (box.height - height) / 2;
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      // pdf-lib rotates around the draw origin; shift so the image centre
+      // stays on the page centre after rotation.
+      const dx = x - cx;
+      const dy = y - cy;
+      const rotatedX = cx + dx * Math.cos(drawRadians) - dy * Math.sin(drawRadians);
+      const rotatedY = cy + dx * Math.sin(drawRadians) + dy * Math.cos(drawRadians);
+      page.drawImage(embedded, {
+        x: rotatedX,
+        y: rotatedY,
+        width,
+        height,
+        opacity,
+        rotate: degrees(drawRadians),
+      });
+    }
+    return doc.save();
+  }
+
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const text = sanitizeWinAnsi(options.text);
   const fontSize = options.fontSize ?? DEFAULT_WATERMARK_FONT_SIZE;
@@ -400,7 +436,6 @@ export async function addWatermark(bytes: Uint8Array, options: WatermarkOptions)
   const angle = options.angle ?? DEFAULT_WATERMARK_ANGLE;
   const color = parseHexColor(options.color) ?? DEFAULT_WATERMARK_COLOR;
   const textWidth = font.widthOfTextAtSize(text, fontSize);
-  const targets = options.allPages === false ? doc.getPages().slice(0, 1) : doc.getPages();
 
   for (const page of targets) {
     // MediaBox (not getSize()) — drawText coordinates are absolute user
@@ -422,6 +457,17 @@ export async function addWatermark(bytes: Uint8Array, options: WatermarkOptions)
     });
   }
   return doc.save();
+}
+
+/** Embed a PNG or JPEG for an image watermark, rejecting anything else. */
+async function embedWatermarkImage(doc: PDFDocument, bytes: Uint8Array) {
+  const isPng =
+    bytes.length > 8 &&
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const isJpeg = bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (isPng) return doc.embedPng(bytes);
+  if (isJpeg) return doc.embedJpg(bytes);
+  throw new PdfParseError('The watermark image must be a PNG or JPEG.');
 }
 
 /** Stamp "Page {n} of {total}"-style labels from the configured corner. */

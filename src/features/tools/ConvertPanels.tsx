@@ -153,13 +153,17 @@ export function PageNumbersPanel() {
 
 export function WatermarkPanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
+  const [mode, setMode] = useState<'text' | 'image'>('text');
   const [text, setText] = useState('CONFIDENTIAL');
   const [angle, setAngle] = useState('45');
   const [opacity, setOpacity] = useState('25');
   const [fontSize, setFontSize] = useState('48');
   const [allPages, setAllPages] = useState(true);
+  const [imageFiles, setImageFiles] = useState<PickedFile[]>([]);
+  const [imageScale, setImageScale] = useState('40');
   const { outputs, error, busy, run, save } = useToolRun();
   const file = files[0];
+  const image = imageFiles[0];
 
   return (
     <form
@@ -168,35 +172,82 @@ export function WatermarkPanel() {
       onSubmit={(event) => {
         event.preventDefault();
         if (!file) return;
+        const common = {
+          text,
+          angle: Number.parseInt(angle, 10) || 0,
+          opacity: Math.min(1, Math.max(0, (Number.parseInt(opacity, 10) || 0) / 100)),
+          fontSize: Math.max(6, Number.parseInt(fontSize, 10) || 48),
+          allPages,
+        };
         void run(() =>
           runWatermark(file, {
-            text,
-            angle: Number.parseInt(angle, 10) || 0,
-            opacity: Math.min(1, Math.max(0, (Number.parseInt(opacity, 10) || 0) / 100)),
-            fontSize: Math.max(6, Number.parseInt(fontSize, 10) || 48),
-            allPages,
+            ...common,
+            ...(mode === 'image' && image
+              ? {
+                  image: {
+                    bytes: image.bytes,
+                    scale: Math.min(1, Math.max(0.05, (Number.parseInt(imageScale, 10) || 40) / 100)),
+                  },
+                }
+              : {}),
           }),
         );
       }}
     >
       <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a PDF to watermark" />
-      <ToolInput
-        label="Watermark text"
-        value={text}
-        onChange={setText}
-        data-testid="watermark-text"
+
+      <ToolSelect
+        label="Watermark type"
+        value={mode}
+        onChange={(value) => setMode(value)}
+        options={[
+          { value: 'text', label: 'Text' },
+          { value: 'image', label: 'Image (PNG or JPEG)' },
+        ]}
       />
+
+      {mode === 'text' ? (
+        <ToolInput
+          label="Watermark text"
+          value={text}
+          onChange={setText}
+          data-testid="watermark-text"
+        />
+      ) : (
+        <>
+          <FilePicker
+            files={imageFiles}
+            onFiles={setImageFiles}
+            accept={IMAGE_ACCEPT}
+            label="Choose the watermark image"
+            hint="A transparent PNG works best"
+          />
+          <ToolInput
+            label="Image width (% of page)"
+            type="number"
+            min={5}
+            value={imageScale}
+            onChange={setImageScale}
+            data-testid="watermark-image-scale"
+          />
+        </>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <ToolInput label="Angle (°)" type="number" value={angle} onChange={setAngle} />
         <ToolInput label="Opacity (%)" type="number" min={0} value={opacity} onChange={setOpacity} />
-        <ToolInput label="Font size" type="number" min={6} value={fontSize} onChange={setFontSize} />
+        {mode === 'text' && (
+          <ToolInput label="Font size" type="number" min={6} value={fontSize} onChange={setFontSize} />
+        )}
       </div>
+
       <ToolToggle
         label="Apply to every page"
         checked={allPages}
         onChange={setAllPages}
         hint="Turn off to stamp only the first page."
       />
+
       {error && <ToolAlert>{error}</ToolAlert>}
       <ToolResults outputs={outputs} onDownload={save} />
       <ToolButton type="submit" disabled={!file || busy} data-testid="watermark-run">
