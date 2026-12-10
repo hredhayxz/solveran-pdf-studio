@@ -132,6 +132,9 @@ export interface EditorPage {
 }
 
 export interface EditorDocument {
+  /** Monotonic id — distinguishes two documents with identical page lists,
+   *  which the per-page text cache must not conflate. */
+  id: number;
   name: string;
   /** Source PDF bytes (kept for pdf.js rendering + export). */
   bytes: Uint8Array;

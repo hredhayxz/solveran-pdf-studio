@@ -472,8 +472,10 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
   const annotationsSignature = useMemo(() => JSON.stringify(annotations), [annotations]);
 
   const source = page?.source ?? null;
+  // Includes the document id: two different PDFs with the same page layout
+  // must never share a cached text layer.
   const sourceKey = source
-    ? `${source.kind}:${source.pageIndex}:${source.docIndex ?? -1}`
+    ? `${state.document?.id ?? 0}:${source.kind}:${source.pageIndex}:${source.docIndex ?? -1}`
     : 'none';
 
   /**

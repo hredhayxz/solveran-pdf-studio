@@ -83,7 +83,8 @@ describe('page text items', () => {
 
   it('extracts the runs a real PDF draws, in page space', async () => {
     const bytes = await createSimplePdf(3);
-    const items = await getPageTextItems('primary:0:-1', bytes, 0);
+    // No document loaded here: the extractor takes an explicit cache key.
+    const items = await getPageTextItems('adhoc:primary:0:-1', bytes, 0);
     expect(items.length).toBeGreaterThan(0);
     const pageOne = items.find((item) => item.text.includes('Page 1 of 3'));
     expect(pageOne).toBeDefined();
@@ -113,6 +114,29 @@ describe('page text items', () => {
   });
 });
 
+describe('text-layer caching', () => {
+  beforeEach(() => {
+    resetEditorStore();
+    resetPageTextCache();
+  });
+
+  it('does not reuse a text layer across different documents', async () => {
+    const first = await createSimplePdf(3);
+    await loadDocument(first, 'first.pdf');
+    const firstId = getEditorState().document!.id;
+    const firstItems = await getPageTextItems(`${firstId}:primary:0:-1`, first, 0);
+    expect(firstItems.some((item) => item.text.includes('Page 1 of 3'))).toBe(true);
+
+    const second = await createSimplePdf(1);
+    await loadDocument(second, 'second.pdf');
+    const secondId = getEditorState().document!.id;
+    // Distinct identity is what keeps the cache honest.
+    expect(secondId).not.toBe(firstId);
+    const secondItems = await getPageTextItems(`${secondId}:primary:0:-1`, second, 0);
+    expect(secondItems.some((item) => item.text.includes('Page 1 of 1'))).toBe(true);
+  });
+});
+
 describe('clicking existing text with the text tool', () => {
   beforeEach(() => {
     resetEditorStore();
@@ -124,7 +148,8 @@ describe('clicking existing text with the text tool', () => {
     await loadDocument(bytes, 'fixture.pdf');
     // Pre-warm the exact cache key the component asks for, so the layer is
     // ready by the time we click.
-    const items = await getPageTextItems('primary:0:-1', bytes, 0);
+    const docId = getEditorState().document!.id;
+    const items = await getPageTextItems(`${docId}:primary:0:-1`, bytes, 0);
     const target = items.find((item) => item.text.includes('Page 1 of 2')) ?? items[0]!;
 
     const { canvas, pageId } = mountCanvas();
@@ -165,7 +190,7 @@ describe('clicking existing text with the text tool', () => {
   it('still adds a blank text box when the click misses every run', async () => {
     const bytes = await createSimplePdf(2);
     await loadDocument(bytes, 'fixture.pdf');
-    await getPageTextItems('primary:0:-1', bytes, 0);
+    await getPageTextItems(`${getEditorState().document!.id}:primary:0:-1`, bytes, 0);
 
     const { canvas, pageId } = mountCanvas();
     await flushTextLayer();

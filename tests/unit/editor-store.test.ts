@@ -196,3 +196,34 @@ function getAnnotationsSafe(pageId: string): Annotation[] {
   const pages = getEditorState().document!.pages;
   return pages.find((p) => p.id === pageId)?.annotations ?? [];
 }
+
+
+describe('duplicate page identity', () => {
+  beforeEach(() => {
+    resetEditorStore();
+  });
+
+  it('duplicating the same page twice never reuses an annotation id', async () => {
+    await loadDocument(await createSimplePdf(1), 'fixture.pdf');
+    const pageId = getEditorState().document!.pages[0]!.id;
+    addAnnotation(pageId, {
+      id: nextAnnotationId(),
+      kind: 'text',
+      createdAt: 0,
+      x: 40,
+      y: 700,
+      width: 120,
+      height: 28,
+      text: 'hello',
+    } as Annotation);
+
+    duplicatePage(pageId);
+    duplicatePage(pageId);
+
+    const pages = getEditorState().document!.pages;
+    expect(pages).toHaveLength(3);
+    const ids = pages.flatMap((page) => page.annotations.map((annotation) => annotation.id));
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+  });
+});

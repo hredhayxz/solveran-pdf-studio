@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { getDocumentInfo } from '../../lib/pdf/pdfDocumentService';
 import { PdfPasswordError, PdfParseError } from '../../lib/pdf/types';
 import {
+  nextAnnotationId,
   nextPageId,
   normalizeRotation,
 } from './types';
@@ -144,6 +145,8 @@ export function getSourcePassword(): string | null {
 }
 
 let loadSequence = 0;
+/** Document identity, so caches keyed by page do not leak across files. */
+let documentSequence = 0;
 
 export async function loadDocument(
   bytes: Uint8Array,
@@ -171,7 +174,14 @@ export async function loadDocument(
     insertedSources = [];
     state = {
       ...state,
-      document: { name, bytes, pageCount: info.pageCount, pages, wasEncrypted },
+      document: {
+        id: ++documentSequence,
+        name,
+        bytes,
+        pageCount: info.pageCount,
+        pages,
+        wasEncrypted,
+      },
       tool: 'select',
       selectedPageId: pages[0]?.id ?? null,
       selectedAnnotationId: null,
@@ -385,9 +395,11 @@ export function duplicatePage(pageId: string): void {
   const copy: EditorPage = {
     ...source,
     id: nextPageId(),
+    // Fresh ids: a derived id collides when the same page is duplicated
+    // twice, and selection/delete are keyed by annotation id across pages.
     annotations: source.annotations.map((annotation) => ({
       ...annotation,
-      id: `${annotation.id}-copy`,
+      id: nextAnnotationId(),
     })),
   };
   const pages = [...state.document.pages];
