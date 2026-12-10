@@ -96,6 +96,7 @@ async function encryptWithQpdf(bytes, userPassword) {
 const baseFiles = {
   'simple-3.pdf': await simple(3, 'Simple 3'),
   'simple-1.pdf': await simple(1, 'Simple 1'),
+  'large-120.pdf': await simple(120, 'Large 120'),
   'mixed-orientation.pdf': await mixedOrientation(),
   'rotated.pdf': await rotated(),
   'fake.pdf': new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]),

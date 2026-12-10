@@ -79,7 +79,10 @@ if (!(await waitForServer(BASE))) {
   process.exit(1);
 }
 
-const code = await run('node', [join(here, 'live-test.mjs'), BASE]);
+const script = process.env.E2E_SCRIPT
+  ? join(root, process.env.E2E_SCRIPT)
+  : join(here, 'live-test.mjs');
+const code = await run('node', [script, BASE]);
 
 if (!keep) stopServer();
 process.exit(code);

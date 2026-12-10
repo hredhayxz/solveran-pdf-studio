@@ -15,9 +15,10 @@
     "icons": "node scripts/generate-icons.mjs",
     "typecheck": "tsc -b --pretty",
     "test:e2e": "node e2e/run.mjs",
-    "test:all": "npm run test && npm run build && npm run check:bundle && npm run test:e2e",
+    "test:all": "npm run test && npm run build && npm run check:bundle && npm run test:e2e && npm run test:e2e:cross",
     "icons:material": "node scripts/fetch-material-icons.mjs",
-    "master-prompt:pdf": "node scripts/md-to-pdf.mjs docs/LIVE-TEST-MASTER-PROMPT.md docs/LIVE-TEST-MASTER-PROMPT.pdf \"Solveran PDF Studio - Live-test master prompt\""
+    "master-prompt:pdf": "node scripts/md-to-pdf.mjs docs/LIVE-TEST-MASTER-PROMPT.md docs/LIVE-TEST-MASTER-PROMPT.pdf \"Solveran PDF Studio - Live-test master prompt\"",
+    "test:e2e:cross": "E2E_SCRIPT=e2e/cross-browser.mjs E2E_PORT=4324 node e2e/run.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.0.0",

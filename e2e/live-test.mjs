@@ -72,6 +72,18 @@ async function pageTexts(filePath) {
   return pages;
 }
 
+/** Poll a canvas until it has at least `minimum` non-white pixels. */
+async function waitForInk(page, selector, minimum, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  let ink = 0;
+  while (Date.now() < deadline) {
+    ink = await canvasInk(page, selector);
+    if (ink >= minimum) return { ink, waited: timeoutMs - (deadline - Date.now()) };
+    await sleep(250);
+  }
+  return { ink, waited: timeoutMs };
+}
+
 /** Uploads a fixture through the hero dropzone's hidden input. */
 async function openPdf(page, fixtureName) {
   await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, fixtureName));
@@ -466,6 +478,54 @@ async function run() {
   await sleep(400);
   await page.screenshot({ path: join(artifacts, '51-toolbox-mobile.png'), fullPage: true });
   check('toolbox raises no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
+
+  /* ---------------------------------------------------------------- */
+  await section('Offline PWA');
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  const swReady = await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) return false;
+    await navigator.serviceWorker.ready;
+    return true;
+  });
+  check('a service worker registers', swReady);
+  // Let the worker take control of this page.
+  await page.reload({ waitUntil: 'networkidle' });
+  await sleep(500);
+  const controlled = await page.evaluate(() => Boolean(navigator.serviceWorker.controller));
+  check('the service worker controls the page', controlled);
+
+  await page.context().setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
+  await sleep(1200);
+  check(
+    'offline: the app shell still loads',
+    await page.locator('[data-testid="dropzone"]').first().isVisible().catch(() => false),
+  );
+  await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, 'simple-3.pdf')).catch(() => undefined);
+  const offlineEditor = await page
+    .waitForSelector('[data-testid="page-canvas"]', { timeout: 25000 })
+    .then(() => true)
+    .catch(() => false);
+  check('offline: a PDF still opens in the editor', offlineEditor);
+  await page.context().setOffline(false);
+
+  /* ---------------------------------------------------------------- */
+  await section('Stress: 120-page document');
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  const stressStart = Date.now();
+  await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, 'large-120.pdf'));
+  await page.waitForSelector('[data-testid="page-canvas"]', { timeout: 60000 });
+  const openMs = Date.now() - stressStart;
+  const pageCanvases = await page.locator('[data-testid="page-canvas"]').count();
+  check('120-page PDF mounts every page', pageCanvases === 120, `got ${pageCanvases}`);
+  check('120-page PDF opens within 30s', openMs < 30000, `${openMs}ms`);
+  const stressInk = await waitForInk(page, '[data-testid="page-canvas"]', 500);
+  check(
+    'first page of the large document still rasters',
+    stressInk.ink > 500,
+    `ink ${stressInk.ink} after ${Math.round(stressInk.waited / 100) / 10}s`,
+  );
+  check('no console errors on the large document', consoleErrors.length === 0, consoleErrors.join(' | '));
 
   console.log('\n=== SUMMARY ===');
   const failed = results.filter((r) => !r.ok);

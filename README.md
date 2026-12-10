@@ -10,7 +10,7 @@ Zero uploads. Zero backend. Zero limits. Your files never leave your device.
 [`https://solveran-pdf-studio.pages.dev`](https://solveran-pdf-studio.pages.dev)) —
 installable as an app, fully usable offline.
 
-Built by [Md Alhaz Mondal Hredhay (`@hredhayxz`)](https://github.com/hredhayxz) · [Solveran](https://solveran.com)
+Built by [Md Alhaz Mondal Hredhay (`@hredhayxz`)](https://github.com/hredhayxz) · Solveran
 
 ---
 
@@ -36,27 +36,37 @@ installed, it works with the network completely off.
 | Editor usability repair: per-tool icons, one-row rail, auto fit, qpdf-in-browser fix | `fix/editor-usability` | ✅ Merged |
 | Toolbox: unlock · protect · merge · split · extract · compress · images→PDF · watermark · page numbers | `feat/toolbox` | ✅ Merged |
 | Inline editing of text already on the page (whiteout + editable copy, one undo step) | `feat/inline-text-edit` | ✅ Merged |
-| Real-browser E2E gate (`npm run test:e2e`, 69 checks) | `test/e2e-live` | ✅ Merged |
+| Real-browser E2E gate (`npm run test:e2e`) | `test/e2e-live` | ✅ Merged |
+| Independent defect audit: 180° rotation, password logging, signature reuse, id collisions | `fix/audit` | ✅ Merged |
+| Brand identity: logo mark, animated hero, developer socials, Light default | `feat/brand` | ✅ Merged |
+| Existing AcroForm fields: detect, fill, re-create, flatten | `feat/forms` | ✅ Merged |
+| OCR searchable layer · image watermarks · per-file merge passwords | `feat/gaps` | ✅ Merged |
+| Verification: offline PWA, 120-page document, cross-browser smoke | `test/verification` | ✅ Merged |
 
 ## Landing page
 
 The `pdf.solveran.com` experience is a trust-first, animated M3 landing flow:
 
 - **Hero** — headline, the three trust pills (`Zero Uploads · 100% Offline PWA · Unlimited
-  Pages`), and an **instant drag-and-drop PDF dropzone** that validates files locally, shows
-  the parsed file name/size, and emits a `solveran:open-pdf` event the editor workspace will
-  consume; quick-launch chips and the feature cards for toolbox-backed tools open that tool
-  directly.
+  Pages`), an **instant drag-and-drop PDF dropzone** that validates files locally and emits a
+  `solveran:open-pdf` event, and an animated document mock with a sweeping scan pass, a
+  redaction block and floating capability chips (CSS-only motion, reduced-motion aware).
+  Quick-launch chips and the feature cards for toolbox-backed tools open that tool directly.
 - **Features grid** — the complete 12-tool catalog (`src/lib/tools.ts` single source of truth:
   editor, security, organize, optimize, convert & extract) as responsive M3 cards
   (1 → 2 → 3 columns).
 - **Privacy by architecture** — a visual device → browser → ~~cloud~~ diagram, proof bullets
   (zero server / zero tracking / zero network offline), and the **Install Offline App**
   button.
-- **Developer** — profile card for Md Alhaz Mondal Hredhay (`@hredhayxz`), founder of
-  [Solveran](https://solveran.com) (Solveran Pulse + PDF Studio), linking the site and GitHub.
-- **Footer** — tool navigation, privacy summary, keyboard-shortcut guide, and an M3 segmented
-  **System / Light / Dark** switcher mirroring the header toggle.
+- **Developer** — profile card for Md Alhaz Mondal Hredhay (`@hredhayxz`) with the GitHub
+  avatar bundled locally (no hot-link, works offline) and icon links to GitHub, Facebook
+  (`@amhredhay`), LinkedIn, X, LeetCode, Codeforces and a `mailto:` for email.
+- **Footer** — tool navigation, privacy summary, keyboard-shortcut guide, an M3 segmented
+  **System / Light / Dark** switcher, and a copyright year computed at render time.
+- **Brand** — one logo mark (gradient tile, page, folded corner, signature stroke) shared by
+  the header, footer, favicon (`public/logo.svg`) and the generated PWA icons.
+- **Theme** — Light is the first-visit default; System stays a first-class choice, and an
+  explicit pick is always persisted.
 
 ## PDF engine (local, lazy, worker-backed)
 
@@ -109,9 +119,15 @@ desktop and drawer-based below `lg`/`xl`.
 - **Edit text already on the page** — pdf.js text runs are extracted into
   un-rotated page space and cached per source page. Clicking one with the text
   tool lays a whiteout exactly over the original run and puts an editable copy
-  of the same string, size and position on top, as a single undo step; clicking
-  empty space still adds a blank box. No DOM overlay is used, so the canvas
-  keeps its exact pixels.
+  of the same string, size, position and **standard-font family** (Helvetica /
+  Times / Courier, chosen from pdf.js's style table) on top, as a single undo
+  step; clicking empty space still adds a blank box. No DOM overlay is used, so
+  the canvas keeps its exact pixels.
+- **Existing forms** — the AcroForm a PDF already has (text, checkbox, radio,
+  dropdown, listbox) is detected on open. A numbered **Forms** button opens a
+  panel grouped by page; edited values are re-created as real fields on export
+  (pdf-lib's `copyPages` carries widgets but registers no AcroForm), with a
+  one-click **Flatten form** option.
 - **True redaction** — pages containing redaction boxes are rasterized at
   export: pdf.js renders the page with the boxes painted black and the page
   content is replaced wholesale by that image, so underlying text is
@@ -162,12 +178,13 @@ chip, or a footer category link.
 | --- | --- | --- |
 | Unlock PDF | Remove an open password, download a permanently unlocked copy | qpdf WASM |
 | Protect PDF | AES-256 open password + owner permissions (print / copy / modify) | qpdf WASM |
-| Merge PDFs | Combine two or more files in the order you choose; accepts a password for locked inputs | pdf-lib |
+| Merge PDFs | Combine two or more files in the order you choose, **with a password per file** for differently-locked inputs | pdf-lib |
 | Split PDF | Custom ranges (one file per range), every N pages, or odd/even → ZIP | pdf-lib + JSZip |
 | Extract pages | Keep exactly the listed pages, in the typed order | pdf-lib |
 | Compress PDF | Low / Medium / High presets with an honest before→after size readout | qpdf WASM |
 | Images → PDF | PNG / JPEG / WebP → A4, Letter or fit-to-image pages with margins | pdf-lib + canvas |
-| Watermark | Diagonal text, angle / opacity / size, all pages or first only | pdf-lib |
+| OCR | Text (.txt) or a **searchable PDF** — invisible word layer over the scan, languages incl. Bengali | tesseract.js |
+| Watermark | Diagonal text **or an image**, angle / opacity / size, all pages or first only | pdf-lib |
 | Page numbers | `Page {n} of {total}`-style labels in any corner, custom start | pdf-lib |
 
 Each action is a plain bytes-in → bytes-out function in
@@ -268,12 +285,13 @@ npm run test         # Vitest (unit + component suites)
 npm run build        # tsc -b && vite build
 npm run check:bundle # enforce <120 KB gzipped initial payload
 npm run test:e2e     # real Chromium against the built app (needs `npm run build` first)
-npm run test:all     # tests → build → bundle gate → browser suite
+npm run test:e2e:cross # the same core flows in Chromium, Firefox and WebKit
+npm run test:all     # tests → build → bundle gate → browser + cross-browser suites
 npm run icons        # regenerate PWA icons (pure-node PNG writer, no native deps)
 npm run icons:material  # regenerate the icon set from Material Symbols path data
 ```
 
-The browser suite needs Chromium once: `npx playwright install chromium`.
+The browser suites need their engines once: `npx playwright install chromium firefox webkit`.
 
 Operator runbook: [`docs/LIVE-TEST-MASTER-PROMPT.md`](docs/LIVE-TEST-MASTER-PROMPT.md)
 (and [`docs/LIVE-TEST-MASTER-PROMPT.pdf`](docs/LIVE-TEST-MASTER-PROMPT.pdf), rebuilt with
@@ -317,7 +335,7 @@ e2e/
 
 ### Test coverage
 
-430 tests across 30 suites, plus 69 real-browser checks, all green:
+456 tests across 32 suites, plus 78 real-browser checks, all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
@@ -362,6 +380,18 @@ e2e/
   drag reorder with undo, insert-from-PDF call contract, annotation badges, drawer close.
 - **Canvas stage (12)** — zoom-aware sizing, whiteout/redact/pen commit math, live-preview
   isolation, select + Delete key, click-tool defaults, zoomed pointer mapping.
+- **Form fields (5 + 1 UI)** — real pdf-lib AcroForm discovery (text, checkbox, radio group,
+  dropdown), fill → export → re-open value round-trip per type, flatten producing page content
+  with no remaining fields, unknown names ignored, and the toolbar button/dialog flow.
+- **Font matching (2)** — pdf.js generic families map to the right standard font
+  (`sans-serif` never becomes serif), and an edited serif run exports with Times embedded.
+- **OCR searchable layer (6)** — word boxes become extractable text at the right position on
+  0° and 90° pages, page count/content preserved, empty input rejected, word counting.
+- **Image watermarks (2)** — PNG embed produces an image XObject on every page; non-image
+  bytes rejected.
+- **Audit regressions (5)** — 180° mapping pinned against the pdf.js transform, signature reuse
+  stores a data URL not a vault id, duplicate pages mint unique annotation ids, and the text
+  cache is scoped per document.
 - **Editor chrome (13)** — all 17 tool buttons with exact accessible names, keyboard
   shortcuts (undo/redo/export), zoom readout, inspector per-kind editing + geometry
   readout, signature dialog semantics + IndexedDB vault upload path.
@@ -382,13 +412,20 @@ e2e/
 
 ### Browser suite (`npm run test:e2e`)
 
-69 checks against the built app in real Chromium: landing render, opening a 3-page PDF
+78 checks against the built app in real Chromium: landing render, opening a 3-page PDF
 (raster pixels verified), drawing pen/rectangle/text/stamp, undo/redo depth, editing
 existing page text, export → re-parse with pdf-lib, page rotate/duplicate/delete, fake-PDF
 handling, the theme cycle with reload persistence, redaction (the exported page loses its
 extractable text while untouched pages keep theirs), unlock with a wrong then correct
-password, merge, split (invalid + valid), images→PDF, and zero horizontal overflow plus a
-compact toolbar and a fitting page at 320/375/768/1024/1440/2560 px.
+password (and proof the password never reaches the console), merge, split (invalid + valid),
+images→PDF, zero horizontal overflow plus a compact toolbar and a fitting page at
+320/375/768/1024/1440/2560 px, **offline mode** (service worker controls the page; the shell
+loads and a PDF still opens with the network off), and a **120-page document** that mounts
+every page in ~3 s with the first page rastered.
+
+`npm run test:e2e:cross` repeats the engine-sensitive core in Chromium, Firefox and WebKit:
+landing render, mounting every page, canvas rasterisation, a downloadable parseable export,
+and a qpdf-backed unlock — 18 checks, all three engines green.
 
 ## Privacy
 

@@ -24,9 +24,9 @@ tests, and ship it.
 These pass today and the agent should not regress them:
 
 - `npm run typecheck` — clean.
-- `npm run test` — **430 tests / 30 suites** (1 skipped by design).
+- `npm run test` — **456 tests / 32 suites** (1 skipped by design).
 - `npm run build` + `npm run check:bundle` — initial payload **110.8 KB gzipped**, budget 120 KB.
-- `npm run test:e2e` — **69 checks** in real Chromium, including the flows that unit tests
+- `npm run test:e2e` — **78 checks** in real Chromium, including the flows that unit tests
   cannot see: canvas rasterisation, the qpdf WASM engine, downloads, and the responsive matrix.
 
 Recently fixed (do not reintroduce):
@@ -49,14 +49,10 @@ Work through these with live tests; they are the highest-value remaining items.
 
 | Area | Gap |
 | --- | --- |
-| Inline text | Position and size match the original run; **font family/colour do not** — the export falls back to Helvetica. Multi-run lines (one sentence split across several text items) edit only the clicked run. |
-| Forms | New text fields/checkboxes can be added and exported as real AcroForm fields, but **existing** AcroForm fields in an incoming PDF are not detected, displayed, or fillable. |
-| OCR | Produces a TXT download. The spec also promises a **searchable text layer** written into the PDF. |
-| Watermark | Text watermarks only; no image watermark. |
-| Merge | One shared password field for all inputs, so two files with *different* passwords cannot be merged in one pass. |
-| Browser coverage | Only Chromium is automated. Safari (IndexedDB, canvas, PWA install) and Firefox are untested. |
-| Scale | No stress test at 100+ pages or 50 MB+ files in the browser. |
-| PWA offline | The service worker is generated and precached, but "turn off the network and use every tool" has not been machine-verified. |
+| Inline text | Family (Helvetica/Times/Courier), size and position match the original run; **colour is not extracted** (pdf.js text content carries no fill colour), so replacements use a near-black default. Multi-run lines (one sentence split across several text items) edit only the clicked run. |
+| Forms | Filling, re-creating and flattening existing text/checkbox/radio/dropdown fields works. The editor still cannot **add new** radio or dropdown fields (only text fields and checkboxes), which the feature-card copy now states. |
+| Scale | 120 pages is verified in the browser; a 50 MB+ file is not. |
+| Browser coverage | Chromium, Firefox and WebKit are smoke-tested (`npm run test:e2e:cross`); Safari's PWA install prompt and Firefox print preview are not. |
 
 Do not silently drop a gap from this list — either fix it and delete the row, or leave it
 visible in the README so the feature cards stay honest.
@@ -207,10 +203,10 @@ NON-NEGOTIABLE RULES
 START HERE (every session)
   npm ci
   npm run typecheck
-  npm run test          # 430 tests / 30 suites — must be green
+  npm run test          # 456 tests / 32 suites — must be green
   npm run build
   npm run check:bundle  # 110.8 KB gzipped, budget 120 KB
-  npm run test:e2e      # 69 checks in real Chromium — must be green
+  npm run test:e2e      # 78 checks in real Chromium — must be green
 
 If anything above is red, stop and fix that first.
 
