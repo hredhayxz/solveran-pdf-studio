@@ -164,6 +164,22 @@ async function run() {
   await page.screenshot({ path: join(artifacts, '04-all-tools.png') });
 
   /* ---------------------------------------------------------------- */
+  await section('Insert a real image from the toolbar');
+  const inkBeforeImage = await canvasInk(page, '[data-testid="page-canvas"]');
+  await page.getByRole('button', { name: 'Insert image', exact: true }).click();
+  const chooserPromise = page.waitForEvent('filechooser', { timeout: 10000 });
+  await page.mouse.click(box.x + 200, box.y + 560);
+  const chooser = await chooserPromise;
+  await chooser.setFiles(join(fixtures, 'tiny.png'));
+  await sleep(900);
+  const inkAfterImage = await canvasInk(page, '[data-testid="page-canvas"]');
+  check(
+    'the image tool picks a file and paints the image',
+    inkAfterImage > inkBeforeImage,
+    `${inkBeforeImage} → ${inkAfterImage}`,
+  );
+
+  /* ---------------------------------------------------------------- */
   await section('Undo / redo');
   const undoButton = page.getByRole('button', { name: 'Undo' });
   let undoClicks = 0;
@@ -209,8 +225,15 @@ async function run() {
     (await inspectorText.inputValue()).includes('Page 1 of 3'),
     await inspectorText.inputValue(),
   );
+  const inkBeforeTyping = await canvasInk(page, '[data-testid="page-canvas"]');
   await inspectorText.fill('Edited by the studio');
-  await sleep(400);
+  await sleep(500);
+  const inkAfterTyping = await canvasInk(page, '[data-testid="page-canvas"]');
+  check(
+    'typing in the inspector repaints the canvas',
+    inkAfterTyping !== inkBeforeTyping,
+    `${inkBeforeTyping} → ${inkAfterTyping}`,
+  );
   await page.screenshot({ path: join(artifacts, '09-inline-text-edit.png') });
   // The typed replacement is its own history entry (blurring the inspector
   // commits it), so the first undo reverts the wording and the second takes

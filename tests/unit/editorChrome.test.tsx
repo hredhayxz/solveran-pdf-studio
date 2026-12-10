@@ -7,6 +7,7 @@ import { SignatureDialog } from '../../src/features/editor/SignatureDialog';
 import {
   addAnnotation,
   getEditorState,
+  selectAnnotation,
   loadDocument,
   resetEditorStore,
   setTool,
@@ -72,6 +73,29 @@ describe('EditorToolbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Select' }));
     expect(getEditorState().tool).toBe('select');
+  });
+
+  it('typing in the inspector updates the annotation and the rendered value', async () => {
+    const pageId = await loadFixture(1);
+    addAnnotation(pageId, {
+      id: 'text-edit-target',
+      kind: 'text',
+      createdAt: 0,
+      x: 40,
+      y: 700,
+      width: 160,
+      height: 28,
+      text: 'original',
+    } as never);
+    act(() => selectAnnotation('text-edit-target'));
+
+    render(<InspectorPanel />);
+    const field = screen.getByLabelText('Annotation text') as HTMLTextAreaElement;
+    expect(field.value).toBe('original');
+
+    fireEvent.change(field, { target: { value: 'rewritten' } });
+    expect(field.value).toBe('rewritten');
+    expect((getEditorState().document!.pages[0]!.annotations[0] as { text: string }).text).toBe('rewritten');
   });
 
   it('shows a Forms button only when the document has form fields, and edits flow to the store', async () => {

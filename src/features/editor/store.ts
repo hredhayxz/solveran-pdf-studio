@@ -374,7 +374,11 @@ function applyAnnotationUpdate(pageId: string, annotationId: string, patch: Part
         }
       : page,
   );
-  state.document.pages = pages;
+  // useSyncExternalStore compares snapshots with Object.is. Mutating
+  // `state.document.pages` and emitting left every subscriber holding the old
+  // root object, so React never re-rendered — live inspector edits (text,
+  // colour, opacity, link URL, field values) silently did nothing.
+  state = { ...state, document: { ...state.document, pages } };
   emit();
 }
 

@@ -16,6 +16,7 @@ import {
   setZoom,
   undo,
   updateAnnotation,
+  updateAnnotationLive,
 } from '../../src/features/editor/store';
 import { nextAnnotationId } from '../../src/features/editor/types';
 import type { Annotation } from '../../src/features/editor/types';
@@ -225,5 +226,38 @@ describe('duplicate page identity', () => {
     const ids = pages.flatMap((page) => page.annotations.map((annotation) => annotation.id));
     expect(ids).toHaveLength(3);
     expect(new Set(ids).size).toBe(3);
+  });
+});
+
+
+describe('live annotation updates', () => {
+  beforeEach(() => {
+    resetEditorStore();
+  });
+
+  it('replace the root state object so subscribers re-render', async () => {
+    await loadDocument(await createSimplePdf(1), 'fixture.pdf');
+    const pageId = getEditorState().document!.pages[0]!.id;
+    addAnnotation(pageId, {
+      id: nextAnnotationId(),
+      kind: 'text',
+      createdAt: 0,
+      x: 10,
+      y: 10,
+      width: 120,
+      height: 28,
+      text: 'before',
+    } as Annotation);
+
+    const annotationId = getEditorState().document!.pages[0]!.annotations[0]!.id;
+    const before = getEditorState();
+    updateAnnotationLive(pageId, annotationId, { text: 'after' });
+    const after = getEditorState();
+
+    // useSyncExternalStore compares with Object.is: an in-place mutation of
+    // state.document.pages would keep the same root object and nothing would
+    // re-render — the bug that made every inspector edit a no-op.
+    expect(after).not.toBe(before);
+    expect((after.document!.pages[0]!.annotations[0] as { text: string }).text).toBe('after');
   });
 });
