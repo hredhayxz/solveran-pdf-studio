@@ -253,7 +253,9 @@ KNOWN GAPS — treat as the backlog, and do not hide them
 1. Inline text editing matches position and size, not font family or colour
    (export falls back to Helvetica); multi-run sentences edit only the clicked run.
 2. Existing AcroForm fields in an incoming PDF are not detected, shown or filled.
-3. OCR downloads TXT but does not write a searchable text layer into the PDF.
+3. ~~OCR downloads TXT but does not write a searchable text layer into the PDF.~~
+   Fixed: the editor OCR button and the toolbox OCR both download a
+   searchable PDF; no OCR path writes TXT any more.
 4. Watermark is text-only (no image watermark).
 5. Merge shares one password across all inputs, so two differently-locked files
    cannot be merged in one pass.
