@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getDocumentInfo } from '../../lib/pdf/pdfDocumentService';
+import { getDocumentInfo, loadPdfjs, pdfDocumentOptions } from '../../lib/pdf/pdfDocumentService';
 import {
   deriveUnrotatedDims,
   normalizeRect,
@@ -13,6 +13,7 @@ import {
   getAnnotationsFor,
   getEditorState,
   getSourceBytesFor,
+  getSourcePassword,
   removeAnnotation,
   selectAnnotation,
   setZoom,
@@ -332,12 +333,16 @@ function drawAnnotationOnCanvas(
       case 'text':
       case 'comment': {
         const fontSize = style.fontSize ?? (annotation.kind === 'comment' ? 10 : 14);
-        ctx.fillStyle = cssColor(style.color, DEFAULT_TEXT_COLOR);
-        ctx.globalAlpha = style.opacity ?? 1;
+        const isPlaceholder = annotation.text.trim() === '';
+        ctx.fillStyle = isPlaceholder ? '#747775' : cssColor(style.color, DEFAULT_TEXT_COLOR);
+        ctx.globalAlpha = isPlaceholder ? 0.8 : (style.opacity ?? 1);
         ctx.font = `${fontSize * opts.zoom}px Helvetica, Arial, sans-serif`;
         ctx.textBaseline = 'alphabetic';
+        const displayText = isPlaceholder
+          ? (annotation.kind === 'comment' ? 'Comment…' : 'Type in Inspector…')
+          : annotation.text;
         let baseline = annotation.y + annotation.height - fontSize;
-        for (const line of annotation.text.split('\n')) {
+        for (const line of displayText.split('\n')) {
           const at = pageToScreen({ x: annotation.x, y: baseline }, opts.dims, opts.rotation, opts.zoom);
           ctx.fillText(line, at.x, at.y);
           baseline -= fontSize * 1.3;
@@ -494,12 +499,21 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
     };
     for (const annotation of items) {
       drawAnnotationOnCanvas(ctx, annotation, options);
+      if (annotation.id === state.selectedAnnotationId) {
+        const box = screenBox(annotation, options);
+        ctx.save();
+        ctx.strokeStyle = '#0b57d0';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(box.x - 2, box.y - 2, Math.max(box.width + 4, 16), Math.max(box.height + 4, 16));
+        ctx.restore();
+      }
     }
   };
 
   useEffect(() => {
     drawRef.current();
-  }, [annotationsSignature, preview, rotation, zoom, size.width, size.height]);
+  }, [annotationsSignature, preview, rotation, zoom, size.width, size.height, state.selectedAnnotationId]);
 
   // pdf.js raster — best-effort and skipped entirely without a 2D backend.
   useEffect(() => {
@@ -511,13 +525,11 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
       try {
         const resolved = getSourceBytesFor(source);
         if (!resolved || cancelled) return;
-        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs').then(
-          (m) => m,
-          () => import('pdfjs-dist'),
-        );
+        const pdfjs = await loadPdfjs();
         if (cancelled) return;
+        const password = getSourcePassword() ?? undefined;
         // pdf.js v6 exposes teardown on the loading task, not the proxy.
-        const task = pdfjs.getDocument({ data: resolved.bytes.slice() });
+        const task = pdfjs.getDocument(pdfDocumentOptions(resolved.bytes, password));
         try {
           if (cancelled) return;
           const doc = await task.promise;
@@ -738,7 +750,10 @@ export function CanvasStage() {
         if (resolved) {
           const key = `${page.source.kind}:${page.source.docIndex ?? 'primary'}`;
           if (!infoCache.has(key)) {
-            infoCache.set(key, await getDocumentInfo(resolved.bytes).catch(() => null));
+            infoCache.set(
+              key,
+              await getDocumentInfo(resolved.bytes, getSourcePassword() ?? undefined).catch(() => null),
+            );
           }
           if (cancelled) return;
           const size = infoCache.get(key)?.pageSizes[page.source.pageIndex];

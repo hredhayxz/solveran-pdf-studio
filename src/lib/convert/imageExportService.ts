@@ -73,23 +73,9 @@ export async function renderPageToDataUrl(
   pageNumber: number,
   options: RenderPageOptions,
 ): Promise<string> {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs').then(
-    (m) => m,
-    () => import('pdfjs-dist'),
-  );
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    ...(options.password !== undefined ? { password: options.password } : {}),
-    // Runtime assets (vite-plugin-static-copy): JBIG2/JPEG2000 scans and
-    // CJK documents render blank/garbled without them.
-    ...(typeof process !== 'undefined' && process.versions?.node
-      ? {}
-      : {
-          cMapUrl: '/cmaps/',
-          standardFontDataUrl: '/standard_fonts/',
-          wasmUrl: '/wasm/',
-        }),
-  });
+  const { loadPdfjs, pdfDocumentOptions } = await import('../pdf/pdfDocumentService');
+  const pdfjs = await loadPdfjs();
+  const task = pdfjs.getDocument(pdfDocumentOptions(bytes, options.password));
   let doc: Awaited<typeof task.promise> | null = null;
   try {
     doc = await task.promise;

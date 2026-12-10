@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { Icon } from '../../components/icons';
+import { loadPdfjs, pdfDocumentOptions } from '../../lib/pdf/pdfDocumentService';
 import {
   deletePage,
   duplicatePage,
+  getSourceBytesFor,
+  getSourcePassword,
   insertBlankPage,
   insertPagesFromFile,
   movePage,
@@ -11,6 +14,8 @@ import {
   selectPage,
   useEditor,
 } from './store';
+import { normalizeRotation } from './types';
+import type { EditorPage } from './types';
 
 /**
  * Editor thumbnail rail: vertical page list with per-page page ops (rotate,
@@ -36,6 +41,63 @@ async function readFileBytes(file: File): Promise<Uint8Array> {
     reader.onerror = () => reject(reader.error ?? new Error('Could not read the file.'));
     reader.readAsArrayBuffer(file);
   });
+}
+
+/** Live page bitmap preview (no-op under jsdom where 2D canvas is unavailable). */
+function PageThumbnailCanvas({ page }: { page: EditorPage }) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [rendered, setRendered] = useState(false);
+  const sourceKey = `${page.source.kind}:${page.source.pageIndex}:${page.source.docIndex ?? -1}`;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || page.source.kind === 'blank') return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const resolved = getSourceBytesFor(page.source);
+        if (!resolved || cancelled) return;
+        const pdfjs = await loadPdfjs();
+        if (cancelled) return;
+        const task = pdfjs.getDocument(
+          pdfDocumentOptions(resolved.bytes, getSourcePassword() ?? undefined),
+        );
+        try {
+          const doc = await task.promise;
+          if (cancelled) return;
+          const pdfPage = await doc.getPage(resolved.pageIndex + 1);
+          const viewport = pdfPage.getViewport({
+            scale: 0.35,
+            rotation: normalizeRotation(page.rotation),
+          });
+          canvas.width = Math.max(1, Math.round(viewport.width));
+          canvas.height = Math.max(1, Math.round(viewport.height));
+          await pdfPage
+            .render({ canvas, canvasContext: ctx, viewport } as Parameters<typeof pdfPage.render>[0])
+            .promise;
+          if (!cancelled) setRendered(true);
+        } finally {
+          await task.destroy().catch(() => undefined);
+        }
+      } catch {
+        // Degrade gracefully to page-number placeholder.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceKey, page.rotation]);
+
+  if (page.source.kind === 'blank') return null;
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className={`h-full w-full object-contain transition-opacity duration-150 ${rendered ? 'opacity-100' : 'opacity-0'}`}
+    />
+  );
 }
 
 /** Icon-only per-thumbnail action button (36px touch target, M3 state layer). */
@@ -164,8 +226,11 @@ export function ThumbnailRail({ onClose }: { onClose?: () => void }) {
                 onClick={() => selectPage(page.id)}
                 className="w-full cursor-pointer"
               >
-                <span className="relative flex aspect-[210/297] w-full items-center justify-center rounded-sm border border-outline-variant bg-surface-container">
-                  <span className="text-sm font-medium">{pageNumber}</span>
+                <span className="relative flex aspect-[210/297] w-full items-center justify-center overflow-hidden rounded-sm border border-outline-variant bg-surface-container">
+                  <PageThumbnailCanvas page={page} />
+                  <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-surface/85 px-1.5 py-0.5 text-xs font-medium text-on-surface shadow-sm">
+                    {pageNumber}
+                  </span>
                   {page.annotations.length > 0 && (
                     <span
                       data-testid="thumbnail-badge"

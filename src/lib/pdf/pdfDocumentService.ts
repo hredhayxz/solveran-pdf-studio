@@ -35,19 +35,22 @@ let pdfjsModulePromise: Promise<PdfJsModule> | null = null;
 /**
  * Lazily load pdf.js once per runtime: the legacy build under Node (the
  * standard build there crashes on `Promise.try` with Node < 24), the standard
- * build in browsers. Cached so repeated calls reuse the same module instance.
+ * build in browsers. Always awaits worker configuration before returning so
+ * the very first `getDocument()` call never races `GlobalWorkerOptions.workerSrc`.
  */
-function loadPdfjs(): Promise<PdfJsModule> {
+export function loadPdfjs(): Promise<PdfJsModule> {
   pdfjsModulePromise ??= (async () => {
-    void configurePdfWorker().catch(() => undefined);
-    return (isRunningInNode()
-      ? import('pdfjs-dist/legacy/build/pdf.mjs')
-      : import('pdfjs-dist')) as Promise<PdfJsModule>;
+    const mod = (isRunningInNode()
+      ? await import('pdfjs-dist/legacy/build/pdf.mjs')
+      : await import('pdfjs-dist')) as PdfJsModule;
+    await configurePdfWorker(mod);
+    return mod;
   })();
   return pdfjsModulePromise;
 }
 
 let workerConfigured = false;
+let resolvedWorkerSrc: string | null = null;
 
 /**
  * Point pdf.js at its worker bundle so browsers run parsing off the main
@@ -55,18 +58,42 @@ let workerConfigured = false;
  * Never throws — if worker setup fails, pdf.js falls back to main-thread
  * execution on its own.
  */
-export async function configurePdfWorker(): Promise<void> {
-  if (workerConfigured || isRunningInNode()) return;
-  workerConfigured = true;
-  try {
-    // Vite statically rewrites `…?url` imports into hashed asset URLs at
-    // build time — the only pattern it resolves for worker bundles. A bare
-    // `new URL(specifier, import.meta.url)` stays unresolved and 404s.
-    const mod = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-    GlobalWorkerOptions.workerSrc = mod.default;
-  } catch {
-    // Never throw: an unusable workerSrc only degrades pdf.js to its fake worker.
+export async function configurePdfWorker(target?: PdfJsModule): Promise<void> {
+  if (isRunningInNode()) return;
+  if (!workerConfigured) {
+    workerConfigured = true;
+    try {
+      // Vite statically rewrites `…?url` imports into hashed asset URLs at
+      // build time — the only pattern it resolves for worker bundles. A bare
+      // `new URL(specifier, import.meta.url)` stays unresolved and 404s.
+      const mod = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
+      resolvedWorkerSrc = mod.default;
+      GlobalWorkerOptions.workerSrc = resolvedWorkerSrc;
+    } catch {
+      // Never throw: an unusable workerSrc only degrades pdf.js to its fake worker.
+    }
   }
+  if (resolvedWorkerSrc && target?.GlobalWorkerOptions) {
+    target.GlobalWorkerOptions.workerSrc = resolvedWorkerSrc;
+  }
+}
+
+/** Standard pdf.js `getDocument()` options (buffer copy, optional password, runtime assets). */
+export function pdfDocumentOptions(bytes: Uint8Array, password?: string) {
+  return {
+    data: bytes.slice(),
+    ...(password !== undefined ? { password } : {}),
+    // Runtime assets (vite-plugin-static-copy emits them at these paths).
+    // Without them: JBIG2/JPEG2000 scanned pages render blank and CJK
+    // predefined-CMap text extracts garbled. Node/vitest omits them.
+    ...(isRunningInNode()
+      ? {}
+      : {
+          cMapUrl: '/cmaps/',
+          standardFontDataUrl: '/standard_fonts/',
+          wasmUrl: '/wasm/',
+        }),
+  };
 }
 
 const PASSWORD_REQUIRED_MESSAGE = 'Password required to open this PDF';
@@ -134,21 +161,7 @@ async function withDocument<T>(
   const pdfjs = await loadPdfjs();
   // pdf.js transfers (detaches) the buffer it is handed — give it a private
   // copy so the caller's Uint8Array stays readable after this call returns.
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    ...(password !== undefined ? { password } : {}),
-    // Runtime assets (vite-plugin-static-copy emits them at these paths).
-    // Without them: JBIG2/JPEG2000 scanned pages render blank and CJK
-    // predefined-CMap text extracts garbled. Node/vitest omits them (the
-    // paths are meaningless there and pdf.js warns only).
-    ...(isRunningInNode()
-      ? {}
-      : {
-          cMapUrl: '/cmaps/',
-          standardFontDataUrl: '/standard_fonts/',
-          wasmUrl: '/wasm/',
-        }),
-  });
+  const task = pdfjs.getDocument(pdfDocumentOptions(bytes, password));
   let doc: PDFDocumentProxy;
   try {
     doc = await task.promise;
