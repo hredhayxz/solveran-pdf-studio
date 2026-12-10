@@ -36,7 +36,7 @@ installed, it works with the network completely off.
 | Editor usability repair: per-tool icons, one-row rail, auto fit, qpdf-in-browser fix | `fix/editor-usability` | ✅ Merged |
 | Toolbox: unlock · protect · merge · split · extract · compress · images→PDF · watermark · page numbers | `feat/toolbox` | ✅ Merged |
 | Inline editing of text already on the page (whiteout + editable copy, one undo step) | `feat/inline-text-edit` | ✅ Merged |
-| Real-browser E2E gate (`npm run test:e2e`, 67 checks) | `test/e2e-live` | ✅ Merged |
+| Real-browser E2E gate (`npm run test:e2e`, 69 checks) | `test/e2e-live` | ✅ Merged |
 
 ## Landing page
 
@@ -317,7 +317,7 @@ e2e/
 
 ### Test coverage
 
-430 tests across 30 suites, plus 67 real-browser checks, all green:
+430 tests across 30 suites, plus 69 real-browser checks, all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
@@ -382,10 +382,11 @@ e2e/
 
 ### Browser suite (`npm run test:e2e`)
 
-67 checks against the built app in real Chromium: landing render, opening a 3-page PDF
+69 checks against the built app in real Chromium: landing render, opening a 3-page PDF
 (raster pixels verified), drawing pen/rectangle/text/stamp, undo/redo depth, editing
 existing page text, export → re-parse with pdf-lib, page rotate/duplicate/delete, fake-PDF
-handling, the theme cycle with reload persistence, unlock with a wrong then correct
+handling, the theme cycle with reload persistence, redaction (the exported page loses its
+extractable text while untouched pages keep theirs), unlock with a wrong then correct
 password, merge, split (invalid + valid), images→PDF, and zero horizontal overflow plus a
 compact toolbar and a fitting page at 320/375/768/1024/1440/2560 px.
 

@@ -26,7 +26,7 @@ These pass today and the agent should not regress them:
 - `npm run typecheck` — clean.
 - `npm run test` — **430 tests / 30 suites** (1 skipped by design).
 - `npm run build` + `npm run check:bundle` — initial payload **110.8 KB gzipped**, budget 120 KB.
-- `npm run test:e2e` — **67 checks** in real Chromium, including the flows that unit tests
+- `npm run test:e2e` — **69 checks** in real Chromium, including the flows that unit tests
   cannot see: canvas rasterisation, the qpdf WASM engine, downloads, and the responsive matrix.
 
 Recently fixed (do not reintroduce):
@@ -210,7 +210,7 @@ START HERE (every session)
   npm run test          # 430 tests / 30 suites — must be green
   npm run build
   npm run check:bundle  # 110.8 KB gzipped, budget 120 KB
-  npm run test:e2e      # 67 checks in real Chromium — must be green
+  npm run test:e2e      # 69 checks in real Chromium — must be green
 
 If anything above is red, stop and fix that first.
 

@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { PDFDocument } from 'pdf-lib';
+import { getDocument as getPdfJsDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(here, 'fixtures');
@@ -54,6 +55,19 @@ async function canvasInk(page, selector) {
     }
     return ink;
   }, selector);
+}
+
+/** Per-page text extracted from a PDF with pdf.js (real text layer only). */
+async function pageTexts(filePath) {
+  const data = new Uint8Array(readFileSync(filePath));
+  const doc = await getPdfJsDocument({ data, useSystemFonts: false }).promise;
+  const pages = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const content = await page.getTextContent();
+    pages.push(content.items.map((item) => item.str ?? '').join(' '));
+  }
+  return pages;
 }
 
 /** Uploads a fixture through the hero dropzone's hidden input. */
@@ -225,6 +239,40 @@ async function run() {
   }
   check('no console errors on export', consoleErrors.length === 0, consoleErrors.join(' | '));
   await page.screenshot({ path: join(artifacts, '05-exported.png') });
+
+  /* ---------------------------------------------------------------- */
+  await section('True redaction strips the text layer');
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, 'simple-3.pdf'));
+  await page.waitForSelector('[data-testid="page-canvas"]', { timeout: 15000 });
+  await sleep(2200);
+  const redactCanvas = page.locator('[data-testid="page-canvas"]').first();
+  const redactBox = await redactCanvas.boundingBox();
+  await page.getByRole('button', { name: 'Redact', exact: true }).click();
+  // Cover the fixture's "Page 1 of 3" heading.
+  await page.mouse.move(redactBox.x + 50, redactBox.y + 48);
+  await page.mouse.down();
+  await page.mouse.move(redactBox.x + 240, redactBox.y + 96, { steps: 10 });
+  await page.mouse.up();
+  await sleep(500);
+  const [redactedDownload] = await Promise.all([
+    page.waitForEvent('download', { timeout: 40000 }),
+    page.getByRole('button', { name: 'Export PDF' }).click(),
+  ]);
+  const redactedPath = join(artifacts, 'redacted.pdf');
+  await redactedDownload.saveAs(redactedPath);
+  const texts = await pageTexts(redactedPath);
+  check(
+    'the redacted page keeps no extractable text',
+    !texts[0].includes('Page 1 of 3'),
+    `page 1 text: ${JSON.stringify(texts[0].slice(0, 60))}`,
+  );
+  check(
+    'untouched pages keep their vector text',
+    texts[1].includes('Page 2 of 3'),
+    `page 2 text: ${JSON.stringify(texts[1].slice(0, 60))}`,
+  );
+  await page.screenshot({ path: join(artifacts, '06b-redacted.png') });
 
   /* ---------------------------------------------------------------- */
   await section('Page operations');
