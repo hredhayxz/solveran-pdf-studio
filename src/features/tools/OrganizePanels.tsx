@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Icon } from '../../components/icons';
 import { ToolAlert, ToolButton, ToolInput, ToolResults, ToolSelect, FilePicker } from './ui';
 import { useToolRun } from './run';
 import { runCompress, runMerge, runSplit } from './actions';
@@ -15,8 +16,18 @@ const PDF_ACCEPT = 'application/pdf,.pdf';
 
 export function MergePanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
-  const [password, setPassword] = useState('');
+  /** Per-file passwords, keyed so they follow a file through reordering. */
+  const [passwords, setPasswords] = useState<Record<string, string>>({});
+  const [fallbackPassword, setFallbackPassword] = useState('');
   const { outputs, error, busy, run, save } = useToolRun();
+
+  /**
+   * Files carry their own password because a merge can legitimately mix
+   * differently-locked documents. The shared field below is only a
+   * convenience for the common "they all use the same password" case.
+   */
+  const keyOf = (file: PickedFile, index: number): string =>
+    `${file.name}#${file.bytes.length}#${index}`;
 
   const move = (index: number, delta: number): void => {
     const target = index + delta;
@@ -27,6 +38,13 @@ export function MergePanel() {
     setFiles(next);
   };
 
+  const remove = (index: number): void => {
+    setFiles(files.filter((_, position) => position !== index));
+  };
+
+  const effectivePassword = (file: PickedFile, index: number): string =>
+    (passwords[keyOf(file, index)] ?? '').trim() || fallbackPassword.trim();
+
   return (
     <form
       className="flex flex-col gap-5"
@@ -34,7 +52,12 @@ export function MergePanel() {
       onSubmit={(event) => {
         event.preventDefault();
         void run(() =>
-          runMerge(files.map((file) => (password ? { ...file, password } : file))),
+          runMerge(
+            files.map((file, index) => {
+              const password = effectivePassword(file, index);
+              return password ? { ...file, password } : file;
+            }),
+          ),
         );
       }}
     >
@@ -46,46 +69,70 @@ export function MergePanel() {
         label="Add PDFs to merge"
         hint="Add two or more — merge order follows this list"
       />
-      {files.length > 1 && (
-        <ol className="flex flex-col gap-1" data-testid="merge-order">
+
+      {files.length > 0 && (
+        <ol className="flex flex-col gap-2" data-testid="merge-order">
           {files.map((file, index) => (
             <li
-              key={`${file.name}-${index}`}
-              className="flex items-center justify-between gap-2 rounded-md bg-surface-container px-3 py-2 text-xs"
+              key={keyOf(file, index)}
+              className="flex flex-col gap-2 rounded-lg bg-surface-container px-3 py-2"
             >
-              <span className="truncate">
-                {index + 1}. {file.name}
-              </span>
-              <span className="flex shrink-0 gap-1">
-                <button
-                  type="button"
-                  aria-label={`Move ${file.name} earlier`}
-                  disabled={index === 0}
-                  onClick={() => move(index, -1)}
-                  className="m3-state flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30"
-                >
-                  ↑
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Move ${file.name} later`}
-                  disabled={index === files.length - 1}
-                  onClick={() => move(index, 1)}
-                  className="m3-state flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30"
-                >
-                  ↓
-                </button>
-              </span>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="truncate">
+                  <span className="mr-2 font-medium text-on-surface">{index + 1}.</span>
+                  {file.name}
+                </span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={`Move ${file.name} earlier`}
+                    disabled={index === 0}
+                    onClick={() => move(index, -1)}
+                    className="m3-state flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-30"
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Move ${file.name} later`}
+                    disabled={index === files.length - 1}
+                    onClick={() => move(index, 1)}
+                    className="m3-state flex h-8 w-8 items-center justify-center rounded-full disabled:opacity-30"
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => remove(index)}
+                    className="m3-state flex h-8 w-8 items-center justify-center rounded-full"
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </span>
+              </div>
+              <input
+                type="password"
+                aria-label={`Password for ${file.name}`}
+                placeholder="Password, if this file is locked"
+                value={passwords[keyOf(file, index)] ?? ''}
+                onChange={(event) =>
+                  setPasswords({ ...passwords, [keyOf(file, index)]: event.target.value })
+                }
+                className="h-10 rounded-md border border-outline-variant bg-surface px-3 text-xs text-on-surface outline-none focus-visible:border-primary"
+              />
             </li>
           ))}
         </ol>
       )}
+
       <ToolInput
-        label="Password for locked files (optional)"
+        label="Password for every file without its own"
         type="password"
-        value={password}
-        onChange={setPassword}
-        placeholder="Leave empty if none of these are encrypted"
+        value={fallbackPassword}
+        onChange={setFallbackPassword}
+        placeholder="Leave empty if nothing is encrypted"
+        hint="Useful when several locked files share one password."
       />
       {error && <ToolAlert>{error}</ToolAlert>}
       <ToolResults outputs={outputs} onDownload={save} />

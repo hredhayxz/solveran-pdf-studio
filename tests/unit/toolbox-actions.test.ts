@@ -177,6 +177,39 @@ describe('runMerge', () => {
     expect(await pageCountOf(output!.bytes)).toBe(3);
   });
 
+  it('merges two files that have DIFFERENT passwords', async () => {
+    const first = await encrypt(await createSimplePdf(2), {
+      userPassword: 'alpha',
+      ownerPassword: 'owner-a',
+    });
+    const second = await encrypt(await createSimplePdf(3), {
+      userPassword: 'beta',
+      ownerPassword: 'owner-b',
+    });
+    const [output] = await runMerge([
+      { name: 'a.pdf', bytes: first, password: 'alpha' },
+      { name: 'b.pdf', bytes: second, password: 'beta' },
+    ]);
+    expect(await pageCountOf(output!.bytes)).toBe(5);
+  });
+
+  it('rejects when one of several passwords is wrong', async () => {
+    const first = await encrypt(await createSimplePdf(1), {
+      userPassword: 'alpha',
+      ownerPassword: 'owner-a',
+    });
+    const second = await encrypt(await createSimplePdf(1), {
+      userPassword: 'beta',
+      ownerPassword: 'owner-b',
+    });
+    await expect(
+      runMerge([
+        { name: 'a.pdf', bytes: first, password: 'alpha' },
+        { name: 'b.pdf', bytes: second, password: 'wrong' },
+      ]),
+    ).rejects.toThrow(/password/i);
+  });
+
   it('asks for a password when a locked document has none', async () => {
     const plain = await createSimplePdf(1);
     const locked = await encrypt(plain, { userPassword: 'pw', ownerPassword: 'owner' });
