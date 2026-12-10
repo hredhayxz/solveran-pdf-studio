@@ -252,38 +252,38 @@ export function ThumbnailRail({ onClose }: { onClose?: () => void }) {
                   disabled={index === 0}
                   onClick={() => movePage(index, index - 1)}
                 >
-                  <Icon name="code" size={18} className="-rotate-90" />
+                  <Icon name="chevron-up" size={18} />
                 </RailIconButton>
                 <RailIconButton
                   label={`Move page ${pageNumber} down`}
                   disabled={index === pages.length - 1}
                   onClick={() => movePage(index, index + 1)}
                 >
-                  <Icon name="code" size={18} className="rotate-90" />
+                  <Icon name="chevron-down" size={18} />
                 </RailIconButton>
                 <RailIconButton
                   label={`Rotate page ${pageNumber} left`}
                   onClick={() => rotatePage(page.id, -90)}
                 >
-                  <Icon name="convert" size={18} className="-scale-x-100" />
+                  <Icon name="rotate-left" size={18} />
                 </RailIconButton>
                 <RailIconButton
                   label={`Rotate page ${pageNumber} right`}
                   onClick={() => rotatePage(page.id, 90)}
                 >
-                  <Icon name="convert" size={18} />
+                  <Icon name="rotate-right" size={18} />
                 </RailIconButton>
                 <RailIconButton
                   label={`Duplicate page ${pageNumber}`}
                   onClick={() => duplicatePage(page.id)}
                 >
-                  <Icon name="edit" size={18} />
+                  <Icon name="duplicate" size={18} />
                 </RailIconButton>
                 <RailIconButton
                   label={`Delete page ${pageNumber}`}
                   onClick={() => deletePage(page.id)}
                 >
-                  <Icon name="redact" size={18} />
+                  <Icon name="trash" size={18} />
                 </RailIconButton>
               </div>
             </li>
@@ -297,14 +297,14 @@ export function ThumbnailRail({ onClose }: { onClose?: () => void }) {
           onClick={() => insertBlankPage(selectedPageId ?? null)}
           className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-md border border-outline-variant bg-surface-container px-3 text-sm font-medium text-on-surface"
         >
-          <Icon name="install" size={18} />
+          <Icon name="note-add" size={18} />
           Insert blank page
         </button>
         <label
           aria-label="Insert pages from another PDF"
           className="m3-state flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-on-primary"
         >
-          <Icon name="merge" size={18} />
+          <Icon name="library-add" size={18} />
           Insert from PDF
           <input
             type="file"

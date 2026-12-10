@@ -190,7 +190,7 @@ export function EditorWorkspace({
             onClick={() => setRailOpen(true)}
             className="m3-state absolute left-3 top-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-medium text-on-surface shadow-none lg:hidden"
           >
-            <Icon name="merge" size={16} /> Pages
+            <Icon name="pages" size={16} /> Pages
           </button>
           <button
             type="button"
@@ -198,7 +198,7 @@ export function EditorWorkspace({
             onClick={() => setInspectorOpen(true)}
             className="m3-state absolute right-3 top-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-medium text-on-surface xl:hidden"
           >
-            <Icon name="edit" size={16} /> Properties
+            <Icon name="properties" size={16} /> Properties
           </button>
           {railOpen && (
             <div className="absolute inset-0 z-30 flex lg:hidden">

@@ -33,24 +33,29 @@ interface ToolDef {
   icon: IconName;
 }
 
+/**
+ * Tool rail catalog. Every entry points at its own distinct glyph — no two
+ * tools share an icon, and no action button borrows a tool's icon — so the
+ * rail is readable at a glance rather than by tooltip.
+ */
 const TOOLS: readonly ToolDef[] = [
-  { id: 'select', label: 'Select', icon: 'check' },
-  { id: 'text', label: 'Add text', icon: 'edit' },
-  { id: 'whiteout', label: 'Whiteout', icon: 'code' },
-  { id: 'pen', label: 'Draw', icon: 'draw' },
-  { id: 'highlighter', label: 'Highlight', icon: 'draw' },
-  { id: 'rect', label: 'Rectangle', icon: 'form' },
-  { id: 'ellipse', label: 'Ellipse', icon: 'form' },
-  { id: 'arrow', label: 'Arrow', icon: 'link' },
-  { id: 'line', label: 'Line', icon: 'link' },
-  { id: 'redact', label: 'Redact', icon: 'redact' },
-  { id: 'signature', label: 'Signature', icon: 'signature' },
-  { id: 'stamp', label: 'Stamp', icon: 'bolt' },
-  { id: 'image', label: 'Insert image', icon: 'image' },
-  { id: 'comment', label: 'Comment', icon: 'keyboard' },
-  { id: 'link', label: 'Add link', icon: 'link' },
-  { id: 'form-text', label: 'Text field', icon: 'form' },
-  { id: 'form-check', label: 'Checkbox', icon: 'check' },
+  { id: 'select', label: 'Select', icon: 'tool-select' },
+  { id: 'text', label: 'Add text', icon: 'tool-text' },
+  { id: 'whiteout', label: 'Whiteout', icon: 'tool-whiteout' },
+  { id: 'pen', label: 'Draw', icon: 'tool-pen' },
+  { id: 'highlighter', label: 'Highlight', icon: 'tool-highlighter' },
+  { id: 'rect', label: 'Rectangle', icon: 'tool-rect' },
+  { id: 'ellipse', label: 'Ellipse', icon: 'tool-ellipse' },
+  { id: 'arrow', label: 'Arrow', icon: 'tool-arrow' },
+  { id: 'line', label: 'Line', icon: 'tool-line' },
+  { id: 'redact', label: 'Redact', icon: 'tool-redact' },
+  { id: 'signature', label: 'Signature', icon: 'tool-signature' },
+  { id: 'stamp', label: 'Stamp', icon: 'tool-stamp' },
+  { id: 'image', label: 'Insert image', icon: 'tool-image' },
+  { id: 'comment', label: 'Comment', icon: 'tool-comment' },
+  { id: 'link', label: 'Add link', icon: 'tool-link' },
+  { id: 'form-text', label: 'Text field', icon: 'tool-form-text' },
+  { id: 'form-check', label: 'Checkbox', icon: 'tool-form-check' },
 ] as const;
 
 const ZOOM_STEP = 0.25;
@@ -233,8 +238,13 @@ export function EditorToolbar() {
     <div
       role="toolbar"
       aria-label="Editor tools"
-      className="flex flex-wrap items-center gap-1 overflow-x-auto border-b border-outline-variant bg-surface-container-low p-2"
+      className="flex flex-col gap-1 border-b border-outline-variant bg-surface-container-low p-2 lg:flex-row lg:items-center"
     >
+      {/* Tool + history + zoom strip. It scrolls sideways instead of wrapping:
+          on a phone the rail used to stack into four rows and eat ~40% of the
+          viewport, leaving almost no canvas. `min-w-0` lets the strip shrink
+          below its content so the overflow actually engages. */}
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0">
       {TOOLS.map((tool) => {
         const active = state.tool === tool.id;
         return (
@@ -245,7 +255,7 @@ export function EditorToolbar() {
             title={tool.label}
             aria-pressed={active}
             onClick={() => setTool(tool.id)}
-            className={`m3-state flex min-h-11 w-11 items-center justify-center rounded-full ${
+            className={`m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full ${
               active ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
             }`}
           >
@@ -254,7 +264,7 @@ export function EditorToolbar() {
         );
       })}
 
-      <span className="mx-1 h-6 w-px bg-outline-variant" aria-hidden="true" />
+      <span className="mx-1 h-6 w-px shrink-0 bg-outline-variant" aria-hidden="true" />
 
       <button
         type="button"
@@ -262,9 +272,9 @@ export function EditorToolbar() {
         title="Undo (Ctrl+Z)"
         disabled={!state.canUndo}
         onClick={() => undo()}
-        className="m3-state flex min-h-11 w-11 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40"
       >
-        <Icon name="convert" size={20} />
+        <Icon name="undo" size={20} />
       </button>
       <button
         type="button"
@@ -272,26 +282,26 @@ export function EditorToolbar() {
         title="Redo (Ctrl+Shift+Z)"
         disabled={!state.canRedo}
         onClick={() => redo()}
-        className="m3-state flex min-h-11 w-11 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40"
       >
-        <Icon name="code" size={20} />
+        <Icon name="redo" size={20} />
       </button>
 
-      <span className="mx-1 h-6 w-px bg-outline-variant" aria-hidden="true" />
+      <span className="mx-1 h-6 w-px shrink-0 bg-outline-variant" aria-hidden="true" />
 
       <button
         type="button"
         aria-label="Zoom out"
         title="Zoom out"
         onClick={() => setZoom(state.zoom - ZOOM_STEP)}
-        className="m3-state flex min-h-11 w-11 items-center justify-center rounded-full text-on-surface-variant"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
       >
-        <Icon name="compress" size={20} />
+        <Icon name="zoom-out" size={20} />
       </button>
       <span
         data-testid="zoom-level"
         aria-live="polite"
-        className="min-w-12 text-center text-sm tabular-nums text-on-surface"
+        className="min-w-12 shrink-0 text-center text-sm tabular-nums text-on-surface"
       >
         {zoomPercent}
       </span>
@@ -300,30 +310,34 @@ export function EditorToolbar() {
         aria-label="Zoom in"
         title="Zoom in"
         onClick={() => setZoom(state.zoom + ZOOM_STEP)}
-        className="m3-state flex min-h-11 w-11 items-center justify-center rounded-full text-on-surface-variant"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
       >
-        <Icon name="merge" size={20} />
+        <Icon name="zoom-in" size={20} />
       </button>
       <button
         type="button"
         aria-label="Fit width"
         title="Fit width"
         onClick={() => requestFitWidth()}
-        className="m3-state flex min-h-11 w-11 items-center justify-center rounded-full text-on-surface-variant"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
       >
-        <Icon name="ocr" size={20} />
+        <Icon name="fit-width" size={20} />
       </button>
+      </div>
 
-      <span className="mx-1 h-6 w-px bg-outline-variant" aria-hidden="true" />
-
+      {/* Actions: their own row on phones, pinned right on laptops and up.
+          Only the export group carries `lg:ml-auto` so exactly one auto
+          margin drives the split — two of them used to wrap Export PDF onto
+          a lonely second row. */}
+      <div className="flex items-center gap-1 lg:ml-auto">
       <button
         type="button"
         aria-label="Export as images"
         title="Export pages as PNG images (ZIP)"
         onClick={() => void exportImagesAction()}
-        className="m3-state ml-auto flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
+        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
       >
-        <Icon name="image" size={18} /> Images
+        <Icon name="photo-library" size={18} /> Images
       </button>
       <button
         type="button"
@@ -340,11 +354,12 @@ export function EditorToolbar() {
         aria-label="Export PDF"
         title="Export PDF (Ctrl+S)"
         onClick={() => void exportActiveDocument()}
-        className="m3-state ml-auto flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-on-primary"
+        className="m3-state flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-on-primary lg:flex-none"
       >
-        <Icon name="upload" size={18} />
+        <Icon name="download" size={18} />
         Export PDF
       </button>
+      </div>
     </div>
     </>
   );
