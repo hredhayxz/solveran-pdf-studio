@@ -32,6 +32,7 @@ export interface QpdfRunResult {
 }
 
 let cachedWasmBinary: ArrayBuffer | null = null;
+let cachedInit: ((opts: Record<string, unknown>) => Promise<QpdfModule>) | null = null;
 
 function isNode(): boolean {
   return (
@@ -65,9 +66,50 @@ async function loadWasmBinary(): Promise<ArrayBuffer> {
   return buffer;
 }
 
+/**
+ * Resolve the emscripten factory.
+ *
+ * The package ships a UMD glue (`qpdf.js`) plus an ESM shim (`qpdf.mjs`) that
+ * reads `globalThis.exports.Module`. That handshake only works when the UMD
+ * file executes as a classic script; once a bundler rewrites it to ESM, the
+ * `exports["Module"] = Module` branch writes to a module-scoped binding and
+ * the shim finds nothing — the browser then dies with "createModule is not
+ * defined". Node is unaffected (it takes the package's `process` branch), so
+ * this only ever showed up in a real browser or worker.
+ *
+ * In the browser we therefore evaluate the glue ourselves with a scoped
+ * `exports`, which reproduces the classic-script handshake exactly and works
+ * identically in a window and a Web Worker.
+ */
 async function importQpdfInit(): Promise<(opts: Record<string, unknown>) => Promise<QpdfModule>> {
-  const mod = await import('@jspawn/qpdf-wasm/qpdf.mjs');
-  return mod.default as (opts: Record<string, unknown>) => Promise<QpdfModule>;
+  if (cachedInit) return cachedInit;
+
+  if (isNode()) {
+    const mod = await import('@jspawn/qpdf-wasm/qpdf.mjs');
+    cachedInit = mod.default as (opts: Record<string, unknown>) => Promise<QpdfModule>;
+    return cachedInit;
+  }
+
+  const { default: source } = await import('@jspawn/qpdf-wasm/qpdf.js?raw');
+  const scope: { exports: Record<string, unknown> } = { exports: {} };
+  // `module`/`define` are bound to undefined so the glue takes its
+  // `exports["Module"] = Module` branch instead of a CommonJS/AMD path.
+  const evaluate = new Function(
+    'exports',
+    'module',
+    'define',
+    `${source}\n;return exports.Module;`,
+  ) as (
+    exports: Record<string, unknown>,
+    module: undefined,
+    define: undefined,
+  ) => unknown;
+  const factory = evaluate(scope.exports, undefined, undefined);
+  if (typeof factory !== 'function') {
+    throw new Error('qpdf WASM glue did not expose a module factory');
+  }
+  cachedInit = factory as (opts: Record<string, unknown>) => Promise<QpdfModule>;
+  return cachedInit;
 }
 
 export async function bootQpdf(): Promise<QpdfModule> {
