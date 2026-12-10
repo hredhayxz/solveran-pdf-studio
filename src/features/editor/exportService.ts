@@ -91,14 +91,24 @@ async function dataUrlToPng(pdf: PDFDocument, dataUrl: string) {
   return pdf.embedPng(bytes);
 }
 
+/** The three standard families an edited text run can match. */
+interface StandardFontSet {
+  helvetica: import('pdf-lib').PDFFont;
+  times: import('pdf-lib').PDFFont;
+  courier: import('pdf-lib').PDFFont;
+}
+
 function drawAnnotation(
   page: import('pdf-lib').PDFPage,
   annotation: Annotation,
-  font: import('pdf-lib').PDFFont,
+  fonts: StandardFontSet,
   pageDims: { width: number; height: number },
   context: import('pdf-lib').PDFContext,
 ): void {
   const style = annotation.style ?? {};
+  // Edited text keeps the family of the run it replaced; everything else
+  // (stamps, links, comments) stays on Helvetica.
+  const font = fonts[style.fontFamily ?? 'helvetica'] ?? fonts.helvetica;
   const opacity = style.opacity ?? 1;
   const strokeWidth = style.strokeWidth ?? 2;
 
@@ -305,6 +315,11 @@ export async function exportPdf(): Promise<ExportResult> {
 
   const out = await PDFDocument.create();
   const font = await out.embedFont(StandardFonts.Helvetica);
+  const fonts: StandardFontSet = {
+    helvetica: font,
+    times: await out.embedFont(StandardFonts.TimesRoman),
+    courier: await out.embedFont(StandardFonts.Courier),
+  };
   const form = out.getForm();
   const usedFieldNames = new Set<string>();
   let rasterizedPages = 0;
@@ -352,7 +367,7 @@ export async function exportPdf(): Promise<ExportResult> {
       const dims: { width: number; height: number } = previousDims ?? fallbackDims;
       const page = out.addPage([dims.width, dims.height]);
       const images = await embedPageImages(out, editorPage);
-      drawPageAnnotations(page, editorPage, { font, form, usedFieldNames, context: out.context, dims, images });
+      drawPageAnnotations(page, editorPage, { fonts, form, usedFieldNames, context: out.context, dims, images });
       previousDims = dims;
       continue;
     }
@@ -400,7 +415,7 @@ export async function exportPdf(): Promise<ExportResult> {
       page.setRotation(degrees(editorPage.rotation));
     }
     const images = await embedPageImages(out, editorPage);
-    drawPageAnnotations(page, editorPage, { font, form, usedFieldNames, context: out.context, dims, images });
+    drawPageAnnotations(page, editorPage, { fonts, form, usedFieldNames, context: out.context, dims, images });
 
     const sourcePageNumber = source.pageIndex + 1;
     if (existingFields.length > 0 && !fieldPagesDone.has(sourcePageNumber)) {
@@ -547,7 +562,7 @@ function applyExistingFormFields(
 }
 
 interface DrawContext {
-  font: import('pdf-lib').PDFFont;
+  fonts: StandardFontSet;
   form: import('pdf-lib').PDFForm;
   usedFieldNames: Set<string>;
   context: import('pdf-lib').PDFContext;
@@ -580,7 +595,7 @@ function drawPageAnnotations(
       drawFormField(page, annotation, ctx);
       continue;
     }
-    drawAnnotation(page, annotation, ctx.font, ctx.dims, ctx.context);
+    drawAnnotation(page, annotation, ctx.fonts, ctx.dims, ctx.context);
   }
 }
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { exportPdf } from '../../src/features/editor/exportService';
 import {
   addAnnotation,
@@ -186,3 +186,46 @@ describe('editor export pipeline', () => {
 function page0Id(_pageId: string): string {
   return getEditorState().document!.pages[0]!.id;
 }
+
+
+describe('edited text keeps its typeface family', () => {
+  beforeEach(() => {
+    resetEditorStore();
+  });
+
+  it('embeds Times for a replacement that came from a serif run', async () => {
+    await loadDocument(await createSimplePdf(1), 'fixture.pdf');
+    const pageId = getEditorState().document!.pages[0]!.id;
+    addAnnotation(
+      pageId,
+      ann('text', { text: 'Serif run', style: { fontFamily: 'times', fontSize: 18 } }),
+    );
+
+    const { bytes } = await exportPdf();
+    const doc = await PDFDocument.load(bytes);
+    const resources = doc.getPage(0).node.Resources();
+    const fonts = resources?.lookup(PDFName.of('Font'), PDFDict);
+    expect(fonts).toBeDefined();
+
+    const baseFonts = (fonts?.keys() ?? []).map((key) => {
+      const dict = fonts!.lookup(key, PDFDict);
+      return dict.lookup(PDFName.of('BaseFont'))?.toString() ?? '';
+    });
+    expect(baseFonts.join(' ')).toMatch(/Times/i);
+  });
+
+  it('falls back to Helvetica when no family is recorded', async () => {
+    await loadDocument(await createSimplePdf(1), 'fixture.pdf');
+    const pageId = getEditorState().document!.pages[0]!.id;
+    addAnnotation(pageId, ann('text', { text: 'Plain run' }));
+
+    const { bytes } = await exportPdf();
+    const doc = await PDFDocument.load(bytes);
+    const fonts = doc.getPage(0).node.Resources()?.lookup(PDFName.of('Font'), PDFDict);
+    const baseFonts = (fonts?.keys() ?? []).map((key) => {
+      const dict = fonts!.lookup(key, PDFDict);
+      return dict.lookup(PDFName.of('BaseFont'))?.toString() ?? '';
+    });
+    expect(baseFonts.join(' ')).toMatch(/Helvetica/i);
+  });
+});

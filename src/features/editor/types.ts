@@ -52,6 +52,8 @@ export interface AnnotationStyle {
   strokeWidth?: number;
   fontSize?: number;
   opacity?: number;
+  /** Standard-font family for text, matching the original run when edited. */
+  fontFamily?: 'helvetica' | 'times' | 'courier';
 }
 
 export interface BaseAnnotation {

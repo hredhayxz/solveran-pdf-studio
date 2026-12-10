@@ -15,8 +15,13 @@ import type { PageDims } from './coordinates';
  * Items are cached per source page (bytes are immutable once loaded).
  */
 
+/** Standard-font class that best matches the run's original typeface. */
+export type TextFontFamily = 'helvetica' | 'times' | 'courier';
+
 export interface PageTextItem {
   text: string;
+  /** Best-effort family match, so a replacement does not change typeface. */
+  fontFamily: TextFontFamily;
   /** Un-rotated page space, points, origin bottom-left. */
   x: number;
   y: number;
@@ -38,6 +43,25 @@ interface RawTextItem {
   transform?: number[];
   width?: number;
   height?: number;
+  fontName?: string;
+}
+
+interface RawStyle {
+  fontFamily?: string;
+}
+
+/**
+ * pdf.js reports a generic family per style (e.g. "sans-serif", "serif",
+ * "monospace"), which is enough to pick the right standard PDF font. The
+ * embedded font itself is not available to pdf-lib, so exact fidelity is not
+ * possible — but staying in the right family stops the edit from visibly
+ * changing typeface.
+ */
+export function classifyFontFamily(family: string | undefined): TextFontFamily {
+  const value = (family ?? '').toLowerCase();
+  if (value.includes('mono') || value.includes('courier')) return 'courier';
+  if (value.includes('serif') && !value.includes('sans')) return 'times';
+  return 'helvetica';
 }
 
 async function extract(
@@ -56,6 +80,7 @@ async function extract(
     const viewport = page.getViewport({ scale: 1, rotation: 0 });
     const dims: PageDims = { width: viewport.width, height: viewport.height };
     const content = await page.getTextContent();
+    const styles = (content.styles ?? {}) as Record<string, RawStyle>;
     const items: PageTextItem[] = [];
 
     for (const raw of content.items as RawTextItem[]) {
@@ -89,6 +114,9 @@ async function extract(
 
       items.push({
         text,
+        fontFamily: classifyFontFamily(
+          raw.fontName ? styles[raw.fontName]?.fontFamily : undefined,
+        ),
         x: box.x,
         y: box.y,
         width: box.width,

@@ -13,6 +13,7 @@ import {
 import { pageToScreen } from '../../src/features/editor/coordinates';
 import type { PageDims } from '../../src/features/editor/coordinates';
 import {
+  classifyFontFamily,
   getPageTextItems,
   hitTestTextItem,
   resetPageTextCache,
@@ -103,10 +104,20 @@ describe('page text items', () => {
     await expect(getPageTextItems('primary:0:-1', bytes, 9)).resolves.toEqual([]);
   });
 
+  it('maps pdf.js generic families onto the closest standard font', () => {
+    expect(classifyFontFamily('serif')).toBe('times');
+    expect(classifyFontFamily('Times New Roman, serif')).toBe('times');
+    expect(classifyFontFamily('sans-serif')).toBe('helvetica');
+    expect(classifyFontFamily('monospace')).toBe('courier');
+    expect(classifyFontFamily(undefined)).toBe('helvetica');
+    // "sans-serif" must never be classified as serif.
+    expect(classifyFontFamily('sans-serif')).not.toBe('times');
+  });
+
   it('hit-tests the topmost item containing the point', () => {
     const items = [
-      { text: 'under', x: 10, y: 10, width: 100, height: 20, fontSize: 12 },
-      { text: 'over', x: 20, y: 12, width: 40, height: 16, fontSize: 12 },
+      { text: 'under', fontFamily: 'helvetica' as const, x: 10, y: 10, width: 100, height: 20, fontSize: 12 },
+      { text: 'over', fontFamily: 'helvetica' as const, x: 20, y: 12, width: 40, height: 16, fontSize: 12 },
     ];
     expect(hitTestTextItem(items, { x: 30, y: 20 })?.text).toBe('over');
     expect(hitTestTextItem(items, { x: 90, y: 20 })?.text).toBe('under');

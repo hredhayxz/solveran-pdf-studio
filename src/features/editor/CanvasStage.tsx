@@ -97,6 +97,13 @@ function cssColor(hex: string | undefined, fallback: string): string {
   return /^[0-9a-fA-F]{6}$/.test(expanded) ? `#${expanded}` : fallback;
 }
 
+/** CSS stack matching a standard-font family choice. */
+function cssFontFamily(family: string | undefined): string {
+  if (family === 'times') return 'Times New Roman, Times, serif';
+  if (family === 'courier') return 'Courier New, Courier, monospace';
+  return 'Helvetica, Arial, sans-serif';
+}
+
 /** Decoded image for a data URL, or null until it has loaded. */
 function getLoadedImage(dataUrl: string, onLoad: () => void): HTMLImageElement | null {
   if (!dataUrl) return null;
@@ -339,7 +346,7 @@ function drawAnnotationOnCanvas(
         const isPlaceholder = annotation.text.trim() === '';
         ctx.fillStyle = isPlaceholder ? '#747775' : cssColor(style.color, DEFAULT_TEXT_COLOR);
         ctx.globalAlpha = isPlaceholder ? 0.8 : (style.opacity ?? 1);
-        ctx.font = `${fontSize * opts.zoom}px Helvetica, Arial, sans-serif`;
+        ctx.font = `${fontSize * opts.zoom}px ${cssFontFamily(style.fontFamily)}`;
         ctx.textBaseline = 'alphabetic';
         const displayText = isPlaceholder
           ? (annotation.kind === 'comment' ? 'Comment…' : 'Type in Inspector…')
@@ -670,7 +677,7 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
           width: hit.width,
           height: hit.height,
           text: hit.text,
-          style: { fontSize: hit.fontSize },
+          style: { fontSize: hit.fontSize, fontFamily: hit.fontFamily },
         } as Annotation;
         addAnnotations(pageId, [whiteout, editable]);
         return;
