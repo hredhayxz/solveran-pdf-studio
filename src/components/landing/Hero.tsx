@@ -3,6 +3,7 @@ import type { IconName } from '../icons';
 import { FEATURED_TOOLS } from '../../lib/tools';
 import { TOOLBOX_BY_CATALOG_TOOL, requestToolbox } from '../../features/tools/catalog';
 import { Dropzone } from './Dropzone';
+import { HeroVisual } from './HeroVisual';
 
 /**
  * Landing hero: the trust-first pitch (privacy pills, zero-upload headline)
@@ -29,12 +30,12 @@ export function Hero({ onOpenToolbox }: { onOpenToolbox?: () => void }) {
 
   return (
     <section
-      id="top"
       className="mx-auto w-full max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-24 lg:pt-20"
     >
       {/* Above-the-fold entrance is pure CSS (m3-rise-in): zero JS gating,
           honors prefers-reduced-motion via the global override. */}
-      <div className="animate-rise">
+      <div className="animate-rise grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0">
       <div className="flex flex-wrap gap-2">
         {TRUST_PILLS.map((pill) => (
           <p
@@ -90,6 +91,8 @@ export function Hero({ onOpenToolbox }: { onOpenToolbox?: () => void }) {
       <p className="mt-6 text-xs text-on-surface-variant">
         Files are processed locally in your browser — nothing is ever uploaded.
       </p>
+      </div>
+      <HeroVisual />
       </div>
     </section>
   );

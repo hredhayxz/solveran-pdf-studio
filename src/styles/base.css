@@ -112,6 +112,53 @@
   }
 
   /*
+   * Hero illustration motion: a scan pass over the document mock plus two
+   * slow floats for the capability chips. CSS-only, so the hero never waits
+   * on a JS animation runtime; reduced motion collapses these through the
+   * global override above.
+   */
+  @keyframes m3-scan-pass {
+    0% {
+      transform: translateY(-8%);
+      opacity: 0;
+    }
+
+    12%,
+    86% {
+      opacity: 1;
+    }
+
+    100% {
+      transform: translateY(300%);
+      opacity: 0;
+    }
+  }
+
+  @keyframes m3-float-y {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(-9px);
+    }
+  }
+
+  .animate-scan-pass {
+    animation: m3-scan-pass 5.5s var(--md-ease-emphasized) infinite;
+  }
+
+  .animate-float {
+    animation: m3-float-y 6.5s var(--md-ease-emphasized) infinite;
+  }
+
+  .animate-float-slow {
+    animation: m3-float-y 8s var(--md-ease-emphasized) infinite;
+    animation-delay: -3.2s;
+  }
+
+  /*
    * Safe-area awareness for the installed standalone app on notched devices
    * (viewport-fit=cover): keep the app bar below the status bar / Dynamic
    * Island and the footer above the home indicator.

@@ -27,17 +27,42 @@ describe('DeveloperSection', () => {
     expect(screen.getByText(/Solveran PDF Studio/)).toBeInTheDocument();
   });
 
-  it('links to solveran.com and the GitHub profile with safe attributes', () => {
+  it('shows the developer avatar from the bundled asset (no hot-link)', () => {
     render(<DeveloperSection />);
-    const site = screen.getByRole('link', { name: 'Solveran website' });
-    expect(site).toHaveAttribute('href', 'https://solveran.com');
-    expect(site).toHaveAttribute('target', '_blank');
-    expect(site).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    const avatar = screen.getByRole('img', { name: 'Md Alhaz Mondal Hredhay' });
+    expect(avatar).toHaveAttribute('src', '/developer-avatar.png');
+    expect(avatar).toHaveAttribute('width', '64');
+    expect(avatar).toHaveAttribute('height', '64');
+  });
 
-    const github = screen.getByRole('link', { name: 'GitHub profile of hredhayxz' });
-    expect(github).toHaveAttribute('href', 'https://github.com/hredhayxz');
-    expect(github).toHaveAttribute('target', '_blank');
-    expect(github).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
+  it('links every social profile with the correct handle per network', () => {
+    render(<DeveloperSection />);
+    const cases: Array<[string, string]> = [
+      ['GitHub — hredhayxz', 'https://github.com/hredhayxz'],
+      ['Facebook — amhredhay', 'https://facebook.com/amhredhay'],
+      ['LinkedIn — hredhayxz', 'https://linkedin.com/in/hredhayxz'],
+      ['X — hredhayxz', 'https://x.com/hredhayxz'],
+      ['LeetCode — hredhayxz', 'https://leetcode.com/u/hredhayxz'],
+      ['Codeforces — hredhayxz', 'https://codeforces.com/profile/hredhayxz'],
+    ];
+    for (const [name, href] of cases) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('href', href);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+    }
+  });
+
+  it('opens the email address in a mailto link', () => {
+    render(<DeveloperSection />);
+    const mail = screen.getByRole('link', { name: 'Email — amhredhay102@gmail.com' });
+    expect(mail).toHaveAttribute('href', 'mailto:amhredhay102@gmail.com');
+    expect(mail).not.toHaveAttribute('target');
+  });
+
+  it('does not link to solveran.com while that site is not live', () => {
+    render(<DeveloperSection />);
+    expect(document.querySelector('a[href*="solveran.com"]')).toBeNull();
   });
 
   it('logs no console errors', () => {
@@ -59,7 +84,10 @@ describe('Footer', () => {
     render(<Footer />);
     expect(screen.getByText('Solveran PDF Studio')).toBeInTheDocument();
     expect(screen.getByText('Private PDF tools, right in your browser.')).toBeInTheDocument();
-    expect(screen.getByText('© 2026 Solveran')).toBeInTheDocument();
+    // The year is computed at render time, never hard-coded.
+    expect(
+      screen.getByText(`© ${new Date().getFullYear()} Solveran`),
+    ).toBeInTheDocument();
   });
 
   it('links every tool category to the features grid', () => {
@@ -90,20 +118,20 @@ describe('Footer', () => {
     expect(text).toContain('Shortcuts activate with the editor workspace.');
   });
 
-  it('shows the privacy summary line and a Solveran link', () => {
+  it('shows the privacy summary and never links to the not-yet-live solveran.com', () => {
     render(<Footer />);
     expect(screen.getByText('100% client-side · No tracking · No uploads')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Solveran website' }).length).toBeGreaterThanOrEqual(1);
+    expect(document.querySelector('a[href*="solveran.com"]')).toBeNull();
   });
 
   describe('theme switcher', () => {
-    it('renders the segmented control with system active by default', () => {
+    it('renders the segmented control with Light active by default', () => {
       render(<Footer />);
       const group = screen.getByRole('group', { name: 'Theme preference' });
       const buttons = Array.from(group.querySelectorAll('button'));
       expect(buttons.map((b) => b.textContent)).toEqual(['System', 'Light', 'Dark']);
-      expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
-      expect(buttons[1]).toHaveAttribute('aria-pressed', 'false');
+      expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
+      expect(buttons[1]).toHaveAttribute('aria-pressed', 'true');
       expect(buttons[2]).toHaveAttribute('aria-pressed', 'false');
     });
 
