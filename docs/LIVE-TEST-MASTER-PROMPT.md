@@ -24,7 +24,7 @@ tests, and ship it.
 These pass today and the agent should not regress them:
 
 - `npm run typecheck` — clean.
-- `npm run test` — **459 tests / 32 suites** (1 skipped by design).
+- `npm run test` — **461 tests / 32 suites** (1 skipped by design).
 - `npm run build` + `npm run check:bundle` — initial payload **110.8 KB gzipped**, budget 120 KB.
 - `npm run test:e2e` — **80 checks** in real Chromium, including the flows that unit tests
   cannot see: canvas rasterisation, the qpdf WASM engine, downloads, and the responsive matrix.
@@ -49,10 +49,8 @@ Work through these with live tests; they are the highest-value remaining items.
 
 | Area | Gap |
 | --- | --- |
-| Inline text | Family (Helvetica/Times/Courier), size and position match the original run; **colour is not extracted** (pdf.js text content carries no fill colour), so replacements use a near-black default. Multi-run lines (one sentence split across several text items) edit only the clicked run. |
-| Forms | Filling, re-creating and flattening existing text/checkbox/radio/dropdown fields works. The editor still cannot **add new** radio or dropdown fields (only text fields and checkboxes), which the feature-card copy now states. |
-| Scale | 120 pages is verified in the browser; a 50 MB+ file is not. |
-| Browser coverage | Chromium, Firefox and WebKit are smoke-tested (`npm run test:e2e:cross`); Safari's PWA install prompt and Firefox print preview are not. |
+| Inline text | Family, size, position **and colour** match the original run. A sentence split across several text items edits only the clicked run, and exact font embedding is impossible on-device — the standard-font family is matched instead. |
+| Browser coverage | Chromium, Firefox and WebKit are smoke-tested (`npm run test:e2e:cross`); Safari's PWA install prompt and Firefox print preview are not automated. |
 
 Do not silently drop a gap from this list — either fix it and delete the row, or leave it
 visible in the README so the feature cards stay honest.
@@ -207,11 +205,11 @@ NON-NEGOTIABLE RULES
 START HERE (every session)
   npm ci
   npm run typecheck
-  npm run test          # 459 tests / 32 suites — must be green
+  npm run test          # 461 tests / 32 suites — must be green
   npm run build
   npm run check:bundle  # 110.8 KB gzipped, budget 120 KB
   npm run test:e2e      # 80 checks in real Chromium — must be green
-  npm run test:live     # 105 checks against the deployed site — must be green
+  npm run test:live     # 114 checks against the deployed site — must be green
 
 If anything above is red, stop and fix that first.
 

@@ -591,7 +591,12 @@ function drawPageAnnotations(
       }
       continue;
     }
-    if (annotation.kind === 'form-text' || annotation.kind === 'form-check') {
+    if (
+      annotation.kind === 'form-text' ||
+      annotation.kind === 'form-check' ||
+      annotation.kind === 'form-radio' ||
+      annotation.kind === 'form-select'
+    ) {
       drawFormField(page, annotation, ctx);
       continue;
     }
@@ -635,7 +640,9 @@ function drawFormField(
       height: Math.max(annotation.height, 16),
     });
     if (annotation.value) field.setText(sanitizeWinAnsi(annotation.value));
-  } else {
+    return;
+  }
+  if (annotation.kind === 'form-check') {
     const field = ctx.form.createCheckBox(name);
     field.addToPage(page, {
       x: annotation.x,
@@ -644,6 +651,41 @@ function drawFormField(
       height: Math.max(annotation.height, 16),
     });
     if (annotation.checked) field.check();
+    return;
+  }
+  if (annotation.kind === 'form-radio') {
+    const options = (annotation.options ?? []).map((option) => sanitizeWinAnsi(option));
+    if (options.length === 0) return;
+    const group = ctx.form.createRadioGroup(name);
+    const rowHeight = Math.max(annotation.height, 8) / options.length;
+    options.forEach((option, index) => {
+      group.addOptionToPage(option, page, {
+        x: annotation.x + 1,
+        y: annotation.y + Math.max(annotation.height, 8) - rowHeight * (index + 1),
+        width: Math.max(Math.min(rowHeight, 14), 8),
+        height: Math.max(Math.min(rowHeight, 14), 8),
+      });
+      if (annotation.value === option) group.select(option);
+    });
+    return;
+  }
+  if (annotation.kind === 'form-select') {
+    const options = (annotation.options ?? []).map((option) => sanitizeWinAnsi(option));
+    const dropdown = ctx.form.createDropdown(name);
+    if (options.length > 0) dropdown.addOptions(options);
+    dropdown.addToPage(page, {
+      x: annotation.x,
+      y: annotation.y,
+      width: Math.max(annotation.width, 40),
+      height: Math.max(annotation.height, 16),
+    });
+    if (annotation.value) {
+      try {
+        dropdown.select(sanitizeWinAnsi(annotation.value));
+      } catch {
+        /* Value not in the list: leave the dropdown unselected. */
+      }
+    }
   }
 }
 

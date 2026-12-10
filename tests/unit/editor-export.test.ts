@@ -188,6 +188,42 @@ function page0Id(_pageId: string): string {
 }
 
 
+describe('editor-created choice fields', () => {
+  beforeEach(() => {
+    resetEditorStore();
+  });
+
+  it('exports a radio group and a dropdown as real AcroForm fields', async () => {
+    await loadDocument(await createSimplePdf(1), 'fixture.pdf');
+    const pageId = getEditorState().document!.pages[0]!.id;
+    addAnnotation(
+      pageId,
+      ann('form-radio', {
+        name: 'plan',
+        options: ['basic', 'pro'],
+        value: 'pro',
+        width: 120,
+        height: 40,
+      } as never),
+    );
+    addAnnotation(
+      pageId,
+      ann('form-select', {
+        name: 'country',
+        options: ['BD', 'US'],
+        value: 'US',
+        width: 140,
+        height: 22,
+      } as never),
+    );
+
+    const { bytes } = await exportPdf();
+    const form = (await PDFDocument.load(bytes)).getForm();
+    expect(form.getRadioGroup('plan').getSelected()).toBe('pro');
+    expect(form.getDropdown('country').getSelected()).toEqual(['US']);
+  });
+});
+
 describe('edited text keeps its typeface family', () => {
   beforeEach(() => {
     resetEditorStore();

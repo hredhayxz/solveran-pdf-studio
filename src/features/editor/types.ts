@@ -21,7 +21,9 @@ export type ToolId =
   | 'comment'
   | 'link'
   | 'form-text'
-  | 'form-check';
+  | 'form-check'
+  | 'form-radio'
+  | 'form-select';
 
 export const DRAWING_TOOLS: ReadonlySet<ToolId> = new Set([
   'text',
@@ -40,6 +42,8 @@ export const DRAWING_TOOLS: ReadonlySet<ToolId> = new Set([
   'link',
   'form-text',
   'form-check',
+  'form-radio',
+  'form-select',
 ]);
 
 export interface Point {
@@ -98,11 +102,14 @@ export interface LinkAnnotation extends BaseAnnotation {
 }
 
 export interface FormAnnotation extends BaseAnnotation {
-  kind: 'form-text' | 'form-check';
+  kind: 'form-text' | 'form-check' | 'form-radio' | 'form-select';
   /** Unique AcroForm field name. */
   name: string;
+  /** Text value, dropdown selection, or the selected radio export value. */
   value?: string;
   checked?: boolean;
+  /** Choices for a dropdown; export values for a radio group. */
+  options?: string[];
 }
 
 export type Annotation =

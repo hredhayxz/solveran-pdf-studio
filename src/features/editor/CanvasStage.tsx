@@ -67,6 +67,8 @@ const CLICK_TOOLS: ReadonlySet<ToolId> = new Set([
   'link',
   'form-text',
   'form-check',
+  'form-radio',
+  'form-select',
   'signature',
   'image',
 ]);
@@ -189,6 +191,26 @@ function createClickAnnotation(tool: ToolId, point: Point): Annotation | null {
         checked: false,
         width: 16,
         height: 16,
+      };
+    case 'form-radio':
+      return {
+        ...base,
+        kind: 'form-radio',
+        name: `choice-${base.id.slice(0, 8)}`,
+        options: ['Option 1', 'Option 2'],
+        value: '',
+        width: 140,
+        height: 52,
+      };
+    case 'form-select':
+      return {
+        ...base,
+        kind: 'form-select',
+        name: `select-${base.id.slice(0, 8)}`,
+        options: ['Option 1', 'Option 2', 'Option 3'],
+        value: 'Option 1',
+        width: 160,
+        height: 24,
       };
     case 'signature':
     case 'image':
@@ -448,6 +470,50 @@ function drawAnnotationOnCanvas(
         }
         break;
       }
+      case 'form-radio': {
+        const box = screenBox(annotation, opts);
+        ctx.globalAlpha = style.opacity ?? 1;
+        ctx.strokeStyle = DEFAULT_FIELD_COLOR;
+        ctx.fillStyle = DEFAULT_FIELD_COLOR;
+        ctx.lineWidth = Math.max(1, opts.zoom);
+        const options = annotation.options ?? [];
+        const rowHeight = options.length > 0 ? box.height / options.length : box.height;
+        options.forEach((option, index) => {
+          const centreY = box.y + rowHeight * index + rowHeight / 2;
+          const radius = Math.min(6, rowHeight / 2 - 1);
+          ctx.beginPath();
+          ctx.arc(box.x + radius + 1, centreY, Math.max(radius, 1), 0, Math.PI * 2);
+          ctx.stroke();
+          if (annotation.value === option) {
+            ctx.beginPath();
+            ctx.arc(box.x + radius + 1, centreY, Math.max(radius / 2, 1), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.font = `${9 * opts.zoom}px Helvetica, Arial, sans-serif`;
+          ctx.textBaseline = 'middle';
+          ctx.fillText(option, box.x + radius * 2 + 6, centreY);
+        });
+        break;
+      }
+      case 'form-select': {
+        const box = screenBox(annotation, opts);
+        ctx.globalAlpha = style.opacity ?? 1;
+        ctx.strokeStyle = DEFAULT_FIELD_COLOR;
+        ctx.fillStyle = DEFAULT_TEXT_COLOR;
+        ctx.lineWidth = Math.max(1, opts.zoom);
+        ctx.strokeRect(box.x, box.y, box.width, box.height);
+        ctx.font = `${10 * opts.zoom}px Helvetica, Arial, sans-serif`;
+        ctx.textBaseline = 'middle';
+        ctx.fillText(annotation.value ?? '', box.x + 4, box.y + box.height / 2);
+        // Chevron
+        ctx.beginPath();
+        ctx.moveTo(box.x + box.width - 12, box.y + box.height / 2 - 2);
+        ctx.lineTo(box.x + box.width - 8, box.y + box.height / 2 + 3);
+        ctx.lineTo(box.x + box.width - 4, box.y + box.height / 2 - 2);
+        ctx.stroke();
+        break;
+      }
+
     }
   } finally {
     ctx.restore();
@@ -690,7 +756,11 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
           width: hit.width,
           height: hit.height,
           text: hit.text,
-          style: { fontSize: hit.fontSize, fontFamily: hit.fontFamily },
+          style: {
+            fontSize: hit.fontSize,
+            fontFamily: hit.fontFamily,
+            ...(hit.color ? { color: hit.color } : {}),
+          },
         } as Annotation;
         addAnnotations(pageId, [whiteout, editable]);
         return;

@@ -57,6 +57,8 @@ const TOOLS: readonly ToolDef[] = [
   { id: 'link', label: 'Add link', icon: 'tool-link' },
   { id: 'form-text', label: 'Text field', icon: 'tool-form-text' },
   { id: 'form-check', label: 'Checkbox', icon: 'tool-form-check' },
+  { id: 'form-radio', label: 'Radio group', icon: 'tool-form-radio' },
+  { id: 'form-select', label: 'Dropdown', icon: 'tool-form-select' },
 ] as const;
 
 const ZOOM_STEP = 0.25;

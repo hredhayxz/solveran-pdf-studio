@@ -20,6 +20,8 @@ export type TextFontFamily = 'helvetica' | 'times' | 'courier';
 
 export interface PageTextItem {
   text: string;
+  /** Fill colour of the run as `#rrggbb`, when the page exposes one. */
+  color?: string;
   /** Best-effort family match, so a replacement does not change typeface. */
   fontFamily: TextFontFamily;
   /** Un-rotated page space, points, origin bottom-left. */
@@ -64,6 +66,76 @@ export function classifyFontFamily(family: string | undefined): TextFontFamily {
   return 'helvetica';
 }
 
+function clampChannel(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+function toHex(r: number, g: number, b: number): string {
+  return `#${[r, g, b].map((channel) => clampChannel(channel).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Convert a fill-colour operator's arguments to `#rrggbb`, or null. */
+function fillColorHex(name: string, args: unknown[]): string | null {
+  try {
+    if (name === 'setFillRGBColor') {
+      const value = String(args[0] ?? '');
+      return /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+    }
+    if (name === 'setFillGray') {
+      const gray = Number(args[0]);
+      if (!Number.isFinite(gray)) return null;
+      const channel = gray * 255;
+      return toHex(channel, channel, channel);
+    }
+    if (name === 'setFillCMYKColor') {
+      const c = Number(args[0]);
+      const m = Number(args[1]);
+      const y = Number(args[2]);
+      const k = Number(args[3]);
+      if (![c, m, y, k].every(Number.isFinite)) return null;
+      return toHex(
+        255 * (1 - c) * (1 - k),
+        255 * (1 - m) * (1 - k),
+        255 * (1 - y) * (1 - k),
+      );
+    }
+  } catch {
+    /* Unparseable operator args: no colour. */
+  }
+  return null;
+}
+
+/**
+ * Fill colours of the page's text runs, in drawing order.
+ *
+ * pdf.js's text content carries no colour, but its operator list does: every
+ * `showText` runs under the fill colour most recently set. Empty text items are
+ * skipped here too, which keeps the two lists aligned for ordinary documents.
+ */
+interface TextOperators {
+  getOperatorList(): Promise<{ fnArray: number[]; argsArray: unknown[][] }>;
+}
+
+async function textRunColors(
+  page: TextOperators,
+  reverse: Record<number, string>,
+): Promise<string[]> {
+  const operatorList = await page.getOperatorList();
+  const colors: string[] = [];
+  let current: string | null = null;
+  for (let index = 0; index < operatorList.fnArray.length; index++) {
+    const fn = operatorList.fnArray[index]!;
+    const name = reverse[fn];
+    if (!name) continue;
+    if (name === 'setFillRGBColor' || name === 'setFillGray' || name === 'setFillCMYKColor') {
+      current = fillColorHex(name, operatorList.argsArray[index] as unknown[]) ?? current;
+    } else if (name === 'showText') {
+      colors.push(current ?? '');
+    }
+  }
+  return colors;
+}
+
 async function extract(
   bytes: Uint8Array,
   pageIndex: number,
@@ -82,6 +154,15 @@ async function extract(
     const content = await page.getTextContent();
     const styles = (content.styles ?? {}) as Record<string, RawStyle>;
     const items: PageTextItem[] = [];
+
+    // Colour data comes from the operator list; failure just means no colours.
+    const pdfjsOps = (pdfjs as unknown as { OPS?: Record<string, number> }).OPS ?? {};
+    const reverseOps: Record<number, string> = {};
+    for (const [name, code] of Object.entries(pdfjsOps)) reverseOps[code] = name;
+    const colors = await textRunColors(page as TextOperators, reverseOps).catch(
+      () => [] as string[],
+    );
+    let colorCursor = 0;
 
     for (const raw of content.items as RawTextItem[]) {
       const text = raw.str ?? '';
@@ -112,8 +193,10 @@ async function extract(
       const box = normalizeRect(topLeft, bottomRight);
       if (box.width <= 0 || box.height <= 0) continue;
 
+      const color = colors[colorCursor++] ?? '';
       items.push({
         text,
+        ...(color ? { color } : {}),
         fontFamily: classifyFontFamily(
           raw.fontName ? styles[raw.fontName]?.fontFamily : undefined,
         ),

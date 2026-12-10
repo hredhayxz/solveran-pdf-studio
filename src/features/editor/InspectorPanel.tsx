@@ -216,6 +216,69 @@ export function InspectorPanel() {
         </label>
       )}
 
+      {(kind === 'form-radio' || kind === 'form-select') && (
+        <>
+          <div>
+            <label className={labelClass} htmlFor="inspector-choice-name">
+              Field name
+            </label>
+            <input
+              id="inspector-choice-name"
+              type="text"
+              aria-label="Field name"
+              value={annotation.name}
+              onFocus={() => beginAnnotationEdit()}
+              onChange={(event) => patch({ name: event.target.value })}
+              onBlur={() => endAnnotationEdit()}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="inspector-choice-options">
+              Options (one per line)
+            </label>
+            <textarea
+              id="inspector-choice-options"
+              aria-label="Field options"
+              rows={3}
+              value={(annotation.options ?? []).join('\n')}
+              onFocus={() => beginAnnotationEdit()}
+              onChange={(event) =>
+                patch({
+                  options: event.target.value
+                    .split('\n')
+                    .map((option) => option.trim())
+                    .filter(Boolean),
+                })
+              }
+              onBlur={() => endAnnotationEdit()}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="inspector-choice-selected">
+              Selected
+            </label>
+            <select
+              id="inspector-choice-selected"
+              aria-label="Selected option"
+              value={annotation.value ?? ''}
+              onFocus={() => beginAnnotationEdit()}
+              onChange={(event) => patch({ value: event.target.value })}
+              onBlur={() => endAnnotationEdit()}
+              className={inputClass}
+            >
+              <option value="">—</option>
+              {(annotation.options ?? []).map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        </>
+      )}
+
       {hasStrokeControls && (
         <>
           <div>

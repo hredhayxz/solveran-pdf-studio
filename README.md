@@ -44,6 +44,7 @@ installed, it works with the network completely off.
 | Verification: offline PWA, 120-page document, cross-browser smoke | `test/verification` | ✅ Merged |
 | Live defect hunt: inspector edits, image tool, signature placement, OCR worker | `fix/live-editing` | ✅ Merged |
 | Exhaustive live coverage suite (`npm run test:live`) | `test/coverage` | ✅ Merged |
+| Colour matching · editor-created radio/dropdown fields · 50 MB stress | `feat/complete` | ✅ Merged |
 
 ## Landing page
 
@@ -121,13 +122,15 @@ desktop and drawer-based below `lg`/`xl`.
 - **Edit text already on the page** — pdf.js text runs are extracted into
   un-rotated page space and cached per source page. Clicking one with the text
   tool lays a whiteout exactly over the original run and puts an editable copy
-  of the same string, size, position and **standard-font family** (Helvetica /
-  Times / Courier, chosen from pdf.js's style table) on top, as a single undo
-  step; clicking empty space still adds a blank box. No DOM overlay is used, so
+  of the same string, size, **standard-font family** (Helvetica / Times /
+  Courier, from pdf.js's style table) and **fill colour** (read from the page's
+  operator list) on top, as a single undo step; clicking empty space still adds a blank box. No DOM overlay is used, so
   the canvas keeps its exact pixels.
 - **Existing forms** — the AcroForm a PDF already has (text, checkbox, radio,
   dropdown, listbox) is detected on open. A numbered **Forms** button opens a
-  panel grouped by page; edited values are re-created as real fields on export
+  panel grouped by page, and the toolbar can add new **radio groups and
+  dropdowns** (not just text fields and checkboxes); every value is re-created
+  as a real field on export
   (pdf-lib's `copyPages` carries widgets but registers no AcroForm), with a
   one-click **Flatten form** option.
 - **True redaction** — pages containing redaction boxes are rasterized at
@@ -218,13 +221,14 @@ checking the `%PDF-` header of the downloaded file).
 
 ## Live coverage suite
 
-`npm run test:live` runs 105 checks against the **deployed site** — every tool,
+`npm run test:live` runs 114 checks against the **deployed site** — every tool,
 every option, and the negative/boundary cases: zero-byte and renamed non-PDFs,
 wrong/correct/cancelled passwords, all eight drawing tools, click tools, stamp
 presets, image insertion, signature draw+save+place, undo/redo depth, zoom
 clamps, page operations, AcroForm fill + flatten, true-redaction text removal,
 unlock/protect/merge/split/extract/compress/images/watermark/page-numbers/OCR,
-the offline PWA path, and the responsive matrix.
+the offline PWA path, a **48 MB** document (opens in under a second), and the
+responsive matrix.
 
 ## Architecture
 
@@ -312,7 +316,7 @@ npm run build        # tsc -b && vite build
 npm run check:bundle # enforce <120 KB gzipped initial payload
 npm run test:e2e     # real Chromium against the built app (needs `npm run build` first)
 npm run test:e2e:cross # the same core flows in Chromium, Firefox and WebKit
-npm run test:live    # 105 checks against https://pdf.solveran.com
+npm run test:live    # 114 checks against https://pdf.solveran.com
 npm run test:all     # tests → build → bundle gate → browser + cross-browser suites
 npm run icons        # regenerate PWA icons (pure-node PNG writer, no native deps)
 npm run icons:material  # regenerate the icon set from Material Symbols path data
@@ -362,7 +366,7 @@ e2e/
 
 ### Test coverage
 
-459 tests across 32 suites, plus 80 browser checks, 18 cross-browser checks and 105 live checks, all green:
+461 tests across 32 suites, plus 80 browser checks, 18 cross-browser checks and 114 live checks, all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.

@@ -38,6 +38,8 @@ const TOOL_LABELS: readonly [ToolId, string][] = [
   ['link', 'Add link'],
   ['form-text', 'Text field'],
   ['form-check', 'Checkbox'],
+  ['form-radio', 'Radio group'],
+  ['form-select', 'Dropdown'],
 ];
 
 async function loadFixture(pageCount = 2): Promise<string> {
@@ -53,7 +55,7 @@ describe('EditorToolbar', () => {
     resetSignatureVault();
   });
 
-  it('renders all seventeen tool buttons with exact accessible names', () => {
+  it('renders all nineteen tool buttons with exact accessible names', () => {
     render(<EditorToolbar />);
     for (const [, label] of TOOL_LABELS) {
       expect(screen.getByRole('button', { name: label }), label).toBeInTheDocument();

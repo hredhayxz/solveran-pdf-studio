@@ -62,6 +62,8 @@ const GLYPHS = {
   'tool-link': 'link',
   'tool-form-text': 'input',
   'tool-form-check': 'check_box',
+  'tool-form-radio': 'radio_button_checked',
+  'tool-form-select': 'arrow_drop_down',
 
   // Editor chrome actions.
   undo: 'undo',

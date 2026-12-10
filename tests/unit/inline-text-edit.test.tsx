@@ -19,6 +19,7 @@ import {
   resetPageTextCache,
 } from '../../src/features/editor/pageTextItems';
 import { createSimplePdf } from '../utils/pdfFixtures';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import type { TextAnnotation, WhiteoutAnnotation } from '../../src/features/editor/types';
 
 /**
@@ -102,6 +103,30 @@ describe('page text items', () => {
     const second = getPageTextItems('primary:0:-1', bytes, 0);
     expect(first).toBe(second);
     await expect(getPageTextItems('primary:0:-1', bytes, 9)).resolves.toEqual([]);
+  });
+
+  it('captures the fill colour of each text run', async () => {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage([595, 842]);
+    page.drawText('RED HEADING', { x: 60, y: 760, size: 24, font, color: rgb(0.85, 0.1, 0.1) });
+    page.drawText('Black body text', { x: 60, y: 720, size: 12, font, color: rgb(0, 0, 0) });
+    page.drawText('Blue note', { x: 60, y: 690, size: 12, font, color: rgb(0.05, 0.2, 0.8) });
+
+    const items = await getPageTextItems('colours', await doc.save(), 0);
+    const red = items.find((item) => item.text.includes('RED'))!;
+    const black = items.find((item) => item.text.includes('Black'))!;
+    const blue = items.find((item) => item.text.includes('Blue'))!;
+    expect(red.color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(red.color).not.toBe(black.color);
+    expect(blue.color).not.toBe(red.color);
+    // Red has the largest red channel, blue the largest blue channel.
+    expect(Number.parseInt(red.color!.slice(1, 3), 16)).toBeGreaterThan(
+      Number.parseInt(red.color!.slice(3, 5), 16),
+    );
+    expect(Number.parseInt(blue.color!.slice(5, 7), 16)).toBeGreaterThan(
+      Number.parseInt(blue.color!.slice(1, 3), 16),
+    );
   });
 
   it('maps pdf.js generic families onto the closest standard font', () => {
@@ -188,6 +213,7 @@ describe('clicking existing text with the text tool', () => {
     expect(text.kind).toBe('text');
     expect(text.text).toBe(target.text);
     expect(text.style?.fontSize).toBeCloseTo(target.fontSize, 0);
+    if (target.color) expect(text.style?.color).toBe(target.color);
     // The whiteout covers the run it replaces.
     expect(whiteout.x).toBeLessThanOrEqual(text.x);
     expect(whiteout.y).toBeLessThanOrEqual(text.y);

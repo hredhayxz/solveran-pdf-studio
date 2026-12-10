@@ -7,7 +7,8 @@
  * Usage: node e2e/coverage.mjs [baseUrl]
  * Exit code is non-zero when any check fails.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -19,6 +20,12 @@ const artifacts = join(here, 'artifacts', 'coverage');
 mkdirSync(artifacts, { recursive: true });
 
 const BASE = process.argv[2] ?? 'https://pdf.solveran.com';
+
+// The 50 MB fixture is generated on demand (random noise, so it cannot be
+// committed); generation takes a few seconds.
+if (!existsSync(join(fixtures, 'large-50mb.pdf'))) {
+  execFileSync('node', [join(here, 'make-large-fixture.mjs')], { stdio: 'inherit' });
+}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const results = [];
@@ -305,6 +312,8 @@ try {
     ['Add link', [0.28, 0.66], 'Link URL'],
     ['Text field', [0.3, 0.7], 'Field name'],
     ['Checkbox', [0.55, 0.7], 'Checked'],
+    ['Radio group', [0.25, 0.45], 'Field options'],
+    ['Dropdown', [0.62, 0.45], 'Field options'],
   ]) {
     const before = await badge(page);
     await toolButton(page, tool).click();
@@ -706,6 +715,24 @@ try {
 
   /* ---------------------------------------------------------------- */
   
+  });
+
+  await runSection('Large file: 50 MB+', async () => {
+    await reset(page);
+    const startedAt = Date.now();
+    await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, 'large-50mb.pdf'));
+    const opened = await page
+      .waitForSelector('[data-testid="page-canvas"]', { timeout: 150000 })
+      .then(() => true)
+      .catch(() => false);
+    const seconds = Math.round((Date.now() - startedAt) / 100) / 10;
+    check('a 50 MB+ PDF opens in the editor', opened, `${seconds}s`);
+    check('it opens in under two minutes', seconds < 120, `${seconds}s`);
+    const canvases = await page.locator('[data-testid="page-canvas"]').count();
+    check('both pages mount', canvases === 2, `got ${canvases}`);
+    const pixels = await ink(page);
+    check('its page rasterises', pixels > 500, `ink ${pixels}`);
+    check('no console errors on the large file', consoleErrors.length === 0, consoleErrors.slice(0, 2).join(' | '));
   });
 
   await runSection('Offline PWA', async () => {
