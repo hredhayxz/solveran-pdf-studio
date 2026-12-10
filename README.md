@@ -5,9 +5,10 @@
 **A blazing-fast, 100% client-side, offline-capable PWA PDF editor and all-in-one PDF utility suite.**
 Zero uploads. Zero backend. Zero limits. Your files never leave your device.
 
-🌐 **Live at [`https://pdf.solveran.com`](https://pdf.solveran.com)** (production alias active at
-[`https://solveran-pdf-studio.pages.dev`](https://solveran-pdf-studio.pages.dev) while the custom
-domain finishes provisioning) — installable as an app, fully usable offline.
+🌐 **Live at [`https://pdf.solveran.com`](https://pdf.solveran.com)** (Cloudflare Pages project
+`solveran-pdf-studio`, production alias
+[`https://solveran-pdf-studio.pages.dev`](https://solveran-pdf-studio.pages.dev)) —
+installable as an app, fully usable offline.
 
 Built by [Md Alhaz Mondal Hredhay (`@hredhayxz`)](https://github.com/hredhayxz) · [Solveran](https://solveran.com)
 
@@ -32,6 +33,10 @@ installed, it works with the network completely off.
 | Interactive visual editor (thumbnails, text edit, annotations, signatures, redaction, forms) | `feat/interactive-pdf-editor` | ✅ Merged |
 | Conversions + client-side OCR + keyboard shortcuts + E2E regression | `feat/conversions-ocr-cloudflare` | ✅ Merged |
 | `pdf.solveran.com` custom domain verification | — | ✅ Live (`https://pdf.solveran.com`) |
+| Editor usability repair: per-tool icons, one-row rail, auto fit, qpdf-in-browser fix | `fix/editor-usability` | ✅ Merged |
+| Toolbox: unlock · protect · merge · split · extract · compress · images→PDF · watermark · page numbers | `feat/toolbox` | ✅ Merged |
+| Inline editing of text already on the page (whiteout + editable copy, one undo step) | `feat/inline-text-edit` | ✅ Merged |
+| Real-browser E2E gate (`npm run test:e2e`, 67 checks) | `test/e2e-live` | ✅ Merged |
 
 ## Landing page
 
@@ -40,7 +45,8 @@ The `pdf.solveran.com` experience is a trust-first, animated M3 landing flow:
 - **Hero** — headline, the three trust pills (`Zero Uploads · 100% Offline PWA · Unlimited
   Pages`), and an **instant drag-and-drop PDF dropzone** that validates files locally, shows
   the parsed file name/size, and emits a `solveran:open-pdf` event the editor workspace will
-  consume; quick-launch chips jump to featured tools.
+  consume; quick-launch chips and the feature cards for toolbox-backed tools open that tool
+  directly.
 - **Features grid** — the complete 12-tool catalog (`src/lib/tools.ts` single source of truth:
   editor, security, organize, optimize, convert & extract) as responsive M3 cards
   (1 → 2 → 3 columns).
@@ -85,14 +91,27 @@ desktop and drawer-based below `lg`/`xl`.
 - **Page operations** — drag-and-drop reordering, rotate ±90/180, duplicate,
   delete (last-page guarded), insert blank, insert pages from another PDF
   (multi-document sources are tracked per page and resolved at export).
-- **Tools** — select/move, inline text, whiteout, pen, highlighter, rectangle,
+- **Tools** — select/move, **inline text editing** (below), whiteout, pen, highlighter, rectangle,
   ellipse, arrow, line, **true redaction**, signature (draw / type / upload,
   persisted in IndexedDB for 1-click reuse), stamps (APPROVED / CONFIDENTIAL /
   DRAFT / FINAL / date), images, comments, hyperlinks (real Link annots),
   AcroForm text fields and checkboxes.
 - **Undo/redo** — snapshot history (100 deep) covering annotation and page
   operations; Ctrl/⌘+Z / Shift+Z / Y; Ctrl/⌘+S exports.
-- **Zoom** — 25%–400% with crisp devicePixelRatio-aware rendering.
+- **Zoom** — 25%–400% with crisp devicePixelRatio-aware rendering. An oversized
+  first page is fitted to the stage on open and keeps fitting across resizes
+  while the zoom is still the one the stage chose — it never fights a zoom you
+  set by hand.
+- **One row, one glyph per tool** — every tool and action has its own Material
+  Symbols glyph (generated from Google's path data, see
+  `scripts/fetch-material-icons.mjs`), and the rail is a single scrolling strip
+  instead of four wrapped rows on a phone.
+- **Edit text already on the page** — pdf.js text runs are extracted into
+  un-rotated page space and cached per source page. Clicking one with the text
+  tool lays a whiteout exactly over the original run and puts an editable copy
+  of the same string, size and position on top, as a single undo step; clicking
+  empty space still adds a blank box. No DOM overlay is used, so the canvas
+  keeps its exact pixels.
 - **True redaction** — pages containing redaction boxes are rasterized at
   export: pdf.js renders the page with the boxes painted black and the page
   content is replaced wholesale by that image, so underlying text is
@@ -133,6 +152,37 @@ render fully visible by default and hand over to the animation runtime only afte
 fully usable in its plain form. Above-the-fold entrances are pure CSS; all motion honors the
 OS "reduce motion" preference via `MotionConfig reducedMotion="user"`.
 
+## Toolbox (quick actions)
+
+The toolbox works on a file directly, with no editor session. Reach it from the
+header, the hero's **Open the Toolbox** button, a feature card, a quick-launch
+chip, or a footer category link.
+
+| Tool | What it does | Engine |
+| --- | --- | --- |
+| Unlock PDF | Remove an open password, download a permanently unlocked copy | qpdf WASM |
+| Protect PDF | AES-256 open password + owner permissions (print / copy / modify) | qpdf WASM |
+| Merge PDFs | Combine two or more files in the order you choose; accepts a password for locked inputs | pdf-lib |
+| Split PDF | Custom ranges (one file per range), every N pages, or odd/even → ZIP | pdf-lib + JSZip |
+| Extract pages | Keep exactly the listed pages, in the typed order | pdf-lib |
+| Compress PDF | Low / Medium / High presets with an honest before→after size readout | qpdf WASM |
+| Images → PDF | PNG / JPEG / WebP → A4, Letter or fit-to-image pages with margins | pdf-lib + canvas |
+| Watermark | Diagonal text, angle / opacity / size, all pages or first only | pdf-lib |
+| Page numbers | `Page {n} of {total}`-style labels in any corner, custom start | pdf-lib |
+
+Each action is a plain bytes-in → bytes-out function in
+`src/features/tools/actions.ts` with no DOM, so all nine are unit-tested
+including the wrong-password, empty-file, junk-input and invalid-range paths.
+The catalogue (`catalog.ts`) is kept separate from the panels so the landing
+page can deep-link into a tool without importing pdf-lib or qpdf.
+
+> **qpdf in the browser:** the published package's ESM shim reads
+> `globalThis.exports.Module`, a handshake that only works when its UMD glue
+> runs as a classic script. Under a bundler the shim found nothing and every
+> qpdf-backed tool died with `createModule is not defined` — invisible to the
+> Node test suite. `src/lib/pdf/qpdfModule.ts` now evaluates the glue with a
+> scoped `exports`, which works in both a window and a Web Worker.
+
 ## Architecture
 
 ```
@@ -156,7 +206,7 @@ OS "reduce motion" preference via `MotionConfig reducedMotion="user"`.
 
 - The **initial payload is gated below 120 KB gzipped** by `npm run check:bundle` (parses the
   built `index.html` for the true initial payload: entry JS + modulepreloads + CSS) —
-  currently **100.7 KB** with the full landing page.
+  currently **110.8 KB** with the full landing page and the toolbox entry points.
 - Heavy engines live in dedicated Rollup chunks (`src/build/chunking.ts`) and load exclusively
   through dynamic `import()` when a tool is opened.
 - Material Design 3 tokens are runtime CSS variables (`src/styles/tokens.css`) mapped into
@@ -176,8 +226,8 @@ OS "reduce motion" preference via `MotionConfig reducedMotion="user"`.
 `.github/workflows/ci-cd.yml` keeps `main` always shippable with zero manual steps:
 
 - **Pull requests → `main`**: `npm run typecheck` (tsc, noEmit) → `npm run test` (Vitest) →
-  `npm run build` → `npm run check:bundle` (initial payload < 120 KB gzipped). Superseded
-  runs cancel automatically.
+  `npm run build` → `npm run check:bundle` (initial payload < 120 KB gzipped) →
+  `npm run test:e2e` (real Chromium). Superseded runs cancel automatically.
 - **Push to `main`**: the same gate re-runs, then `dist/` deploys to Cloudflare Pages
   (project `solveran-pdf-studio`, production branch `main` → `pdf.solveran.com`) via
   `cloudflare/wrangler-action@v3`. Deploys only ever run on a fully green build.
@@ -217,8 +267,13 @@ npm run dev          # Vite dev server (service-worker precache engages in produ
 npm run test         # Vitest (unit + component suites)
 npm run build        # tsc -b && vite build
 npm run check:bundle # enforce <120 KB gzipped initial payload
+npm run test:e2e     # real Chromium against the built app (needs `npm run build` first)
+npm run test:all     # tests → build → bundle gate → browser suite
 npm run icons        # regenerate PWA icons (pure-node PNG writer, no native deps)
+npm run icons:material  # regenerate the icon set from Material Symbols path data
 ```
+
+The browser suite needs Chromium once: `npx playwright install chromium`.
 
 ### Project layout
 
@@ -231,8 +286,12 @@ src/
 │  ├─ motion/         Reveal.tsx (strict LazyMotion provider + reveals)
 │  ├─ icons.tsx       inline Material-style icon set (zero requests)
 │  ├─ InstallAppButton.tsx, ThemeToggle.tsx
-├─ lib/               theme.ts (system/light/dark store), pwa.ts (install
-│                     hook), tools.ts (tool catalog single source)
+├─ features/
+│  ├─ editor/         workspace, canvas stage, text layer, export, store
+│  └─ tools/          toolbox shell, panels, actions, catalogue
+├─ lib/               theme.ts, pwa.ts, download.ts, tools.ts (catalog),
+│                     pdf/ (document, page ops, security, workers),
+│                     convert/ (PNG·JPEG·WebP ⇄ PDF), ocr/
 └─ styles/            tokens.css (M3 system), base.css (state layers,
                       focus, safe areas)
 tests/
@@ -242,13 +301,18 @@ tests/
 └─ ui/                app shell, install button, hero/dropzone, features,
                       privacy, developer/footer
 scripts/
-├─ generate-icons.mjs  SDF-rendered PNG icon set (zero native deps)
-└─ check-bundle.mjs    initial-payload budget gate
+├─ generate-icons.mjs        SDF-rendered PNG icon set (zero native deps)
+├─ fetch-material-icons.mjs  regenerates src/components/icons.tsx from Google's SVGs
+└─ check-bundle.mjs          initial-payload budget gate
+e2e/
+├─ run.mjs                   fixtures → vite preview → Chromium → exit code
+├─ make-fixtures.mjs         deterministic PDFs, incl. an AES-256-locked one
+└─ live-test.mjs             the browser checks
 ```
 
 ### Test coverage
 
-372 tests across 26 suites (plus one browser-only redaction check exercised at deployment), all green:
+430 tests across 30 suites, plus 67 real-browser checks, all green:
 
 - **Theme controller** — persistence, system tracking, cross-tab `storage` sync, `theme-color`
   meta sync, invalid values, cycle order, subscriber semantics, corrupt-storage fallback.
@@ -296,6 +360,29 @@ scripts/
 - **Editor chrome (13)** — all 17 tool buttons with exact accessible names, keyboard
   shortcuts (undo/redo/export), zoom readout, inspector per-kind editing + geometry
   readout, signature dialog semantics + IndexedDB vault upload path.
+- **Icon catalogue (6)** — no two buttons may share a glyph, no button may silently fall
+  back to the generic glyph, every catalogue name resolves, and each entry declares a
+  valid Material Symbols viewBox. Pins the "eight tools, six icons" regression.
+- **Inline text editing (5)** — text runs extracted in un-rotated page space, per-source
+  caching, hit-testing, and the click flow: whiteout + editable copy in one undo step,
+  blank box on a miss.
+- **Toolbox actions (36)** — every quick action end-to-end against real engines: unlock
+  (right/wrong password, empty, junk), protect (AES-256, owner-only, no password),
+  compress size accounting, merge (order, encrypted input with/without password), all
+  split modes plus every invalid range from the spec, extract, images→PDF, watermark and
+  page numbers verified by pdf.js text extraction.
+- **Toolbox UI (9)** — catalogue rendering, panel switching, disabled-until-valid run
+  buttons, invalid-range alert, a real split producing a ZIP with a working Save, and a
+  wrong unlock password surfacing inline.
+
+### Browser suite (`npm run test:e2e`)
+
+67 checks against the built app in real Chromium: landing render, opening a 3-page PDF
+(raster pixels verified), drawing pen/rectangle/text/stamp, undo/redo depth, editing
+existing page text, export → re-parse with pdf-lib, page rotate/duplicate/delete, fake-PDF
+handling, the theme cycle with reload persistence, unlock with a wrong then correct
+password, merge, split (invalid + valid), images→PDF, and zero horizontal overflow plus a
+compact toolbar and a fitting page at 320/375/768/1024/1440/2560 px.
 
 ## Privacy
 

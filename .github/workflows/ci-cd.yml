@@ -2,7 +2,7 @@ name: CI/CD
 
 # Zero-touch pipeline:
 # - Every PR targeting main is fully validated (typecheck, tests, build,
-#   bundle budget) before it can merge.
+#   bundle budget, real-browser end-to-end suite) before it can merge.
 # - Every push to main re-validates and auto-deploys dist/ to Cloudflare
 #   Pages (project "solveran-pdf-studio", production branch main), which
 #   serves https://pdf.solveran.com.
@@ -46,6 +46,15 @@ jobs:
 
       - name: Bundle budget (initial payload < 120 KB gzipped)
         run: npm run check:bundle
+
+      # jsdom cannot catch a dead WASM engine or a broken canvas path — the
+      # qpdf engine once shipped green while being completely unusable in a
+      # browser. This drives the built app in real Chromium.
+      - name: Install Chromium (Playwright)
+        run: npx playwright install --with-deps chromium
+
+      - name: Real-browser end-to-end suite
+        run: npm run test:e2e
 
   deploy-production:
     name: Deploy dist/ to Cloudflare Pages (production)
