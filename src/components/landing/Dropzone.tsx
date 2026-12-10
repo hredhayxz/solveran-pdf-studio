@@ -3,10 +3,10 @@ import type { ChangeEvent, DragEvent, KeyboardEvent } from 'react';
 import { Icon } from '../icons';
 
 /**
- * Hero drop zone: the one honest promise of this milestone. Files are picked
- * (or dropped), validated as PDFs entirely client-side, and handed to the
- * rest of the app through the `solveran:open-pdf` window event — the actual
- * PDF engine lands in the next milestone, and the copy says so plainly.
+ * Hero drop zone: files are picked (or dropped), validated as PDFs entirely
+ * client-side, and handed to the editor through the `solveran:open-pdf`
+ * window event. Nothing is read until the studio opens the document, and
+ * nothing ever leaves the device.
  */
 
 /** Human-readable byte size: plain B below 1 KiB, one decimal from KB up. */
@@ -124,7 +124,7 @@ export function Dropzone({ className = '' }: { className?: string }) {
             </p>
             <p className="mt-1 text-sm text-on-surface-variant">{formatFileSize(file.size)}</p>
             <p className="mx-auto mt-4 max-w-md text-sm text-on-surface-variant">
-              The PDF engine lands in the next milestone — your file stays local.
+              Opening it in the studio — parsing happens on this device.
             </p>
           </>
         ) : (

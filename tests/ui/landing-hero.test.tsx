@@ -139,7 +139,7 @@ describe('Dropzone', () => {
     expect(screen.getByTestId('dropzone-filename')).toHaveTextContent('test.pdf');
     expect(screen.getByText('8 B')).toBeInTheDocument();
     expect(
-      screen.getByText('The PDF engine lands in the next milestone — your file stays local.'),
+      screen.getByText('Opening it in the studio — parsing happens on this device.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
