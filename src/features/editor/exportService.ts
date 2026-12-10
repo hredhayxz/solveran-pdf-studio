@@ -481,21 +481,6 @@ function drawFormField(
   }
 }
 
-/** Download helper shared by the workspace UI. */
-export function downloadBytes(bytes: Uint8Array, filename: string): void {
-  const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
-    type: 'application/pdf',
-  });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
 /** Test-only helper: build a deterministic annotation with defaults. */
 export function makeAnnotationForTests(patch: Partial<Annotation> & { kind: Annotation['kind'] }): Annotation {
   return {
@@ -657,3 +642,6 @@ async function paintAnnotationsOnCanvas(
     ctx.globalAlpha = 1;
   }
 }
+
+/** Re-exported from the shared download helper (src/lib/download.ts). */
+export { downloadBytes } from '../../lib/download';

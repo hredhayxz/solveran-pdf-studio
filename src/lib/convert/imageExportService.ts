@@ -181,17 +181,7 @@ export async function exportPagesAsImages(
   return { zip: archive, count: names.length, skippedBlanks, names };
 }
 
-/** Download helper for image ZIPs. */
-export function downloadZip(bytes: Uint8Array, filename: string): void {
-  const blob = new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], {
-    type: 'application/zip',
-  });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename.endsWith('.zip') ? filename : `${filename}.zip`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
+
+
+/** Re-exported from the shared download helper (src/lib/download.ts). */
+export { downloadZip } from '../download';

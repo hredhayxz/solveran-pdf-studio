@@ -1,5 +1,7 @@
 import { renderPageToDataUrl } from '../convert/imageExportService';
 
+export { downloadText } from '../download';
+
 /**
  * Client-side OCR via tesseract.js: pages are rastered in the browser and
  * recognized in tesseract's own Web Worker (never the main thread). The
@@ -123,14 +125,3 @@ export async function recognizePdf(
 }
 
 /** Download helper for OCR text output. */
-export function downloadText(text: string, filename: string): void {
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename.endsWith('.txt') ? filename : `${filename}.txt`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
