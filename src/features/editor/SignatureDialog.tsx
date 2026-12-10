@@ -128,7 +128,9 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
 
   const useSignature = (entry: SavedSignature): void => {
     try {
-      window.localStorage.setItem(LAST_SIGNATURE_KEY, entry.id);
+      // The canvas reads this key as an image source, so it must hold the
+      // data URL — storing the vault id here silently broke every reuse.
+      window.localStorage.setItem(LAST_SIGNATURE_KEY, entry.dataUrl);
     } catch {
       // Storage unavailable (private mode): still close with the pick.
     }

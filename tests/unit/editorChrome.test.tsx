@@ -272,4 +272,33 @@ describe('SignatureDialog', () => {
     expect(entry).toBeDefined();
     expect(entry!.dataUrl.startsWith('data:image/png')).toBe(true);
   });
+
+  it('reusing a saved signature stores its DATA URL, not its vault id', async () => {
+    const onClose = vi.fn();
+    const { container } = render(<SignatureDialog onClose={onClose} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Upload' }));
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+    fireEvent.change(screen.getByLabelText('Upload signature image'), {
+      target: { files: [new File([png], 'sig.png', { type: 'image/png' })] },
+    });
+    const save = screen.getByTestId('save-signature');
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+
+    // Re-open: the saved entry is offered for one-click reuse.
+    const reopened = render(<SignatureDialog onClose={vi.fn()} />);
+    const useButton = await screen.findByRole('button', { name: /^Use signature / });
+    fireEvent.click(useButton);
+
+    const stored = window.localStorage.getItem('solveran-last-signature');
+    expect(stored).not.toBeNull();
+    // The canvas reads this value as an <img src>, so an id would render
+    // nothing at all — the regression this pins.
+    expect(stored!.startsWith('data:image/')).toBe(true);
+    expect(stored).not.toContain('sig-');
+    reopened.unmount();
+    container.remove();
+  });
 });
