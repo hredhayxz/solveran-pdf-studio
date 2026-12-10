@@ -390,33 +390,6 @@ function ocrPageList(input: ToolInput, ranges: string): Promise<number[] | undef
   return getDocumentInfo(input.bytes).then((info) => parsePageRanges(trimmed, info.pageCount).pages);
 }
 
-/** Recognize text and return it as a .txt download. */
-export async function runOcrText(
-  input: ToolInput,
-  ranges: string,
-  options: OcrToolOptions = {},
-): Promise<ToolOutput[]> {
-  if (input.bytes.length === 0) throw new PdfParseError('The file is empty');
-  try {
-    const pages = await ocrPageList(input, ranges);
-    const result = await recognizePdf(input.bytes, {
-      ...(options.language ? { language: options.language } : {}),
-      ...(pages ? { pages } : {}),
-    });
-    const bytes = new TextEncoder().encode(result.text);
-    return [
-      {
-        name: `${baseName(input.name)}-ocr.txt`,
-        bytes,
-        mimeType: 'text/plain;charset=utf-8',
-        detail: `${result.pages.length} page${result.pages.length === 1 ? '' : 's'} recognized.`,
-      },
-    ];
-  } catch (error) {
-    throw new Error(messageOf(error, 'Could not run OCR on this PDF.'));
-  }
-}
-
 /**
  * Recognize text and write it back into the PDF as an invisible layer, so
  * the scan stays exactly as it was but becomes selectable and searchable.

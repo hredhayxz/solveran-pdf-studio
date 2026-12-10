@@ -18,7 +18,8 @@ import {
 } from './store';
 import { downloadBytes, exportPdf } from './exportService';
 import { downloadZip, exportPagesAsImages } from '../../lib/convert/imageExportService';
-import { downloadText, recognizePdf } from '../../lib/ocr/ocrService';
+import { recognizePdf } from '../../lib/ocr/ocrService';
+import { addSearchableTextLayer } from '../../lib/ocr/searchableLayer';
 import type { ToolId } from './types';
 import { FormFieldsDialog } from './FormFieldsDialog';
 
@@ -148,23 +149,27 @@ async function ocrPageAction(): Promise<void> {
   setExporting(true);
   try {
     setError(null);
-    // Resolve the CURRENT editor page through its source (reorders,
-    // duplicates and inserts all shift list positions).
-    const selected =
-      document.pages.find((p) => p.id === state.selectedPageId) ?? document.pages[0]!;
-    const source = getSourceBytesFor(selected.source);
-    if (!source) {
-      setError('Blank pages have no text to recognize.');
-      return;
-    }
-    const result = await recognizePdf(source.bytes, {
-      pages: [source.pageIndex + 1],
-      rotation: selected.rotation,
-      ...(getSourcePassword() !== null ? { password: getSourcePassword()! } : {}),
+    // Recognize the CURRENT editor page and write the words back into the
+    // page as an invisible text layer, so the download is always a PDF with
+    // the user's edits intact — never a TXT.
+    const pageIndex = Math.max(
+      0,
+      document.pages.findIndex((p) => p.id === state.selectedPageId),
+    );
+    const pageNumber = pageIndex + 1;
+    // Export first: this is the edited document (annotations, reorder,
+    // rotation, redaction) the user sees on screen.
+    const exported = await exportPdf();
+    // `rotation: 0` renders the exported page un-rotated, matching the page
+    // space the searchable layer writes into (export applies /Rotate).
+    const result = await recognizePdf(exported.bytes, { pages: [pageNumber], rotation: 0 });
+    const bytes = await addSearchableTextLayer(exported.bytes, result.pages, {
+      rotation: 0,
+      scale: 2,
     });
-    downloadText(
-      result.text,
-      editedFilename(document.name).replace('.pdf', `-ocr-page-${selected.source.pageIndex + 1}`),
+    downloadBytes(
+      bytes,
+      editedFilename(document.name).replace(/\.pdf$/, `-ocr-page-${pageNumber}.pdf`),
     );
   } catch (error) {
     setError(error instanceof Error ? error.message : 'Could not run OCR.');
@@ -383,7 +388,7 @@ export function EditorToolbar() {
       <button
         type="button"
         aria-label="OCR current page"
-        title="Recognize text on the current page (downloads TXT)"
+        title="Make this PDF searchable — downloads a PDF with an invisible text layer"
         onClick={() => void ocrPageAction()}
         className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
       >

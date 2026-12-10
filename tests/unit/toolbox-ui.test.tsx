@@ -117,12 +117,11 @@ describe('ToolsWorkspace', () => {
     expect(results).toHaveTextContent('fixture-p3-1.pdf');
   }, LONG);
 
-  it('offers OCR with a searchable-PDF output and stays disabled until a file is picked', () => {
+  it('offers OCR that always saves a searchable PDF and stays disabled until a file is picked', () => {
     render(<ToolsWorkspace initialTool="ocr" />);
     expect(screen.getByRole('heading', { name: 'OCR' })).toBeInTheDocument();
-    const output = screen.getByLabelText('Output') as HTMLSelectElement;
-    expect(output.value).toBe('searchable');
-    expect(output.textContent).toContain('invisible text layer');
+    expect(screen.queryByText(/Plain text/)).toBeNull();
+    expect(screen.getByText(/searchable PDF/i)).toBeInTheDocument();
     expect(screen.getByTestId('ocr-run')).toBeDisabled();
   });
 

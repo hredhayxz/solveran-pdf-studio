@@ -1,7 +1,5 @@
 import { renderPageToDataUrl } from '../convert/imageExportService';
 
-export { downloadText } from '../download';
-
 /**
  * Client-side OCR via tesseract.js: pages are rastered in the browser and
  * recognized in tesseract's own Web Worker (never the main thread). The

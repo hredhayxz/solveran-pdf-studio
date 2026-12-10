@@ -27,12 +27,6 @@ export function downloadBytes(
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** Download plain text (OCR output, extracted notes). */
-export function downloadText(text: string, filename: string): void {
-  const name = filename.endsWith('.txt') ? filename : `${filename}.txt`;
-  downloadBytes(new TextEncoder().encode(text), name, 'text/plain;charset=utf-8');
-}
-
 /** Download a ZIP archive produced by `zipFiles` or `exportPagesAsImages`. */
 export function downloadZip(bytes: Uint8Array, filename: string): void {
   const name = filename.endsWith('.zip') ? filename : `${filename}.zip`;

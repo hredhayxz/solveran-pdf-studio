@@ -5,7 +5,6 @@ import {
   runExtract,
   runImagesToPdf,
   runOcrSearchable,
-  runOcrText,
   runPageNumbers,
   runWatermark,
 } from './actions';
@@ -315,7 +314,6 @@ export function OcrPanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [language, setLanguage] = useState<string>('eng');
   const [ranges, setRanges] = useState('');
-  const [outputMode, setOutputMode] = useState<'text' | 'searchable'>('searchable');
   const { outputs, error, busy, run, save } = useToolRun();
   const file = files[0];
 
@@ -326,11 +324,8 @@ export function OcrPanel() {
       onSubmit={(event) => {
         event.preventDefault();
         if (!file) return;
-        void run(() =>
-          outputMode === 'text'
-            ? runOcrText(file, ranges, { language })
-            : runOcrSearchable(file, ranges, { language }),
-        );
+        // OCR always saves a PDF: a searchable copy of the scan.
+        void run(() => runOcrSearchable(file, ranges, { language }));
       }}
     >
       <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a scanned PDF" />
@@ -348,15 +343,10 @@ export function OcrPanel() {
         hint="Recognition runs locally in a Web Worker; the first run downloads language data once."
         data-testid="ocr-ranges"
       />
-      <ToolSelect
-        label="Output"
-        value={outputMode}
-        onChange={(value) => setOutputMode(value)}
-        options={[
-          { value: 'searchable', label: 'Searchable PDF — invisible text layer over the scan' },
-          { value: 'text', label: 'Plain text (.txt)' },
-        ]}
-      />
+      <p className="text-sm text-on-surface-variant">
+        Output: a searchable PDF — the scan stays as it is, with an invisible text layer
+        you can select, search and copy.
+      </p>
       {error && <ToolAlert>{error}</ToolAlert>}
       <ToolResults outputs={outputs} onDownload={save} />
       <ToolButton type="submit" disabled={!file || busy} data-testid="ocr-run">

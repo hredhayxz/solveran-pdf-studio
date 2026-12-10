@@ -155,12 +155,14 @@ desktop and drawer-based below `lg`/`xl`.
   error guides node environments.
 - **Client-side OCR** (`ocrService`) — pages raster to canvas and recognize
   in tesseract.js's own Web Worker; language data + WASM are cached by the
-  service worker (CacheFirst, `cdn-engines`) for offline reuse. Output:
-  per-page text + confidence, assembled TXT download. The orchestration
+  service worker (CacheFirst, `cdn-engines`) for offline reuse. Output is
+  always a **searchable PDF**: the scan is untouched and every recognized
+  word becomes an invisible, selectable text layer. The orchestration
   contract (page selection, progress callbacks, assembly, typed errors) is
   CI-tested against a mocked tesseract; real recognition is verified live.
 - **Editor toolbar** — "Images" exports the current document as a PNG ZIP;
-  "OCR" recognizes the current page and downloads TXT. Shortcuts:
+  "OCR" recognizes the current page and downloads the edited document as a
+  searchable PDF (never a TXT). Shortcuts:
   Ctrl/⌘+O open · Ctrl/⌘+Z undo · Ctrl/⌘+Shift+Z / Y redo · Ctrl/⌘+S
   export.
 - **Regression pipeline** — `tests/regression/full-pipeline.test.ts` chains
@@ -188,7 +190,7 @@ chip, or a footer category link.
 | Extract pages | Keep exactly the listed pages, in the typed order | pdf-lib |
 | Compress PDF | Low / Medium / High presets with an honest before→after size readout | qpdf WASM |
 | Images → PDF | PNG / JPEG / WebP → A4, Letter or fit-to-image pages with margins | pdf-lib + canvas |
-| OCR | Text (.txt) or a **searchable PDF** — invisible word layer over the scan, languages incl. Bengali | tesseract.js |
+| OCR | A **searchable PDF** — invisible word layer over the scan, languages incl. Bengali | tesseract.js |
 | Watermark | Diagonal text **or an image**, angle / opacity / size, all pages or first only | pdf-lib |
 | Page numbers | `Page {n} of {total}`-style labels in any corner, custom start | pdf-lib |
 
@@ -213,8 +215,7 @@ page can deep-link into a tool without importing pdf-lib or qpdf.
 | Toolbox Unlock / Protect / Merge / Split (single) / Extract / Compress / Watermark / Page numbers | `.pdf` | Same bytes-in/bytes-out engines as the editor. |
 | Split (several ranges, every N, odd/even) | `.zip` | One PDF per group, nothing silently dropped. |
 | Editor **Images** and **Images → PDF** | `.zip` / `.pdf` | PNG pages in a ZIP; or images placed into a fresh PDF. |
-| OCR (plain text) | `.txt` | Text only, no document change. |
-| OCR (searchable) | `.pdf` | Original scan plus an invisible text layer. |
+| OCR (editor button and toolbox) | `<name>-ocr.pdf` / `<name>-searchable.pdf` | Original scan (with any edits, for the editor button) plus an invisible, selectable text layer. OCR never downloads TXT. |
 
 Every editor and toolbox download is a real PDF (verified in the live suite by
 checking the `%PDF-` header of the downloaded file).
