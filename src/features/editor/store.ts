@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { getDocumentInfo } from '../../lib/pdf/pdfDocumentService';
+import { readPdfFormFields } from './pdfFormFields';
+import type { PdfFormField } from './pdfFormFields';
 import { PdfPasswordError, PdfParseError } from '../../lib/pdf/types';
 import {
   nextAnnotationId,
@@ -34,6 +36,12 @@ export interface EditorState {
   isExporting: boolean;
   /** Last load/export error, surfaced by the UI as an M3 snackbar-ish bar. */
   error: string | null;
+  /** Form fields the source document already had, in document order. */
+  formFields: PdfFormField[];
+  /** Edited values keyed by field name (string for text/choice/radio). */
+  formValues: Record<string, string | boolean>;
+  /** Flatten every form field when exporting. */
+  flattenForm: boolean;
 }
 
 let state: EditorState = {
@@ -47,6 +55,9 @@ let state: EditorState = {
   canRedo: false,
   isExporting: false,
   error: null,
+  formFields: [],
+  formValues: {},
+  flattenForm: false,
 };
 
 const listeners = new Set<() => void>();
@@ -161,6 +172,18 @@ export async function loadDocument(
     const wasEncrypted = await import('../../lib/pdf/pdfSecurityService')
       .then((security) => security.isEncrypted(bytes))
       .catch(() => false);
+    // Existing AcroForm fields become editable state; a document with none
+    // simply carries an empty list.
+    const formFields = await readPdfFormFields(bytes, password).catch(() => []);
+    const formValues: Record<string, string | boolean> = {};
+    for (const field of formFields) {
+      if (field.type === 'signature') continue;
+      if (field.type === 'checkbox') {
+        formValues[field.name] = field.checked;
+      } else if (field.value) {
+        formValues[field.name] = field.value;
+      }
+    }
     sourcePassword = password ?? null;
   void sourcePassword;
     const pages: EditorPage[] = Array.from({ length: info.pageCount }, (_, index) => ({
@@ -190,6 +213,9 @@ export async function loadDocument(
       canUndo: false,
       canRedo: false,
       error: null,
+      formFields,
+      formValues,
+      flattenForm: false,
     };
     emit();
   } catch (error) {
@@ -208,7 +234,18 @@ export function closeDocument(): void {
   sourcePassword = null;
   undoStack = [];
   redoStack = [];
-  state = { ...state, document: null, selectedPageId: null, selectedAnnotationId: null, canUndo: false, canRedo: false, error: null };
+  state = {
+    ...state,
+    document: null,
+    selectedPageId: null,
+    selectedAnnotationId: null,
+    canUndo: false,
+    canRedo: false,
+    error: null,
+    formFields: [],
+    formValues: {},
+    flattenForm: false,
+  };
   emit();
 }
 
@@ -244,6 +281,19 @@ export function requestFitWidth(): void {
 
 export function setExporting(isExporting: boolean): void {
   setState({ isExporting });
+}
+
+/* ------------------------------------------------------------------ */
+/* Existing form fields                                                */
+/* ------------------------------------------------------------------ */
+
+export function setFormValue(name: string, value: string | boolean): void {
+  if (!state.formFields.some((field) => field.name === name)) return;
+  setState({ formValues: { ...state.formValues, [name]: value } });
+}
+
+export function setFlattenForm(flatten: boolean): void {
+  setState({ flattenForm: flatten });
 }
 
 /* ------------------------------------------------------------------ */
@@ -519,6 +569,9 @@ export function resetEditorStore(): void {
     canRedo: false,
     isExporting: false,
     error: null,
+    formFields: [],
+    formValues: {},
+    flattenForm: false,
   };
   emit();
 }

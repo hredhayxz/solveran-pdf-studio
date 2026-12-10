@@ -5,6 +5,8 @@ import { isEncrypted, unlock } from '../../lib/pdf/pdfSecurityService';
 import { getSourceBytesFor, getEditorState, getSourcePassword } from './store';
 import { deriveUnrotatedDims, pageToScreen, rectToCanvasBox } from './coordinates';
 import { nextAnnotationId } from './types';
+import { groupRadioFields } from './pdfFormFields';
+import type { PdfFormField } from './pdfFormFields';
 import type { Annotation, EditorPage } from './types';
 
 /**
@@ -307,6 +309,17 @@ export async function exportPdf(): Promise<ExportResult> {
   const usedFieldNames = new Set<string>();
   let rasterizedPages = 0;
 
+  // Fields the source PDF already had. They are re-created on the matching
+  // output page because pdf-lib's copyPages carries the widget annotations
+  // but registers no AcroForm in the output, so a copied field can never be
+  // re-filled or flattened.
+  const existingFields = state.formFields;
+  const fieldValues = state.formValues;
+  const radioGroups = groupRadioFields(existingFields);
+  /** Source page numbers that already received their fields. */
+  const fieldPagesDone = new Set<number>();
+  const radioGroupsDone = new Set<string>();
+
   // Cache embedded source docs for copyPages.
   const sourceCache = new Map<string, { doc: PDFDocument; info: { pageSizes: Array<{ width: number; height: number; rotation: number }> } }>();
   const loadSource = async (source: EditorPage['source']) => {
@@ -388,11 +401,149 @@ export async function exportPdf(): Promise<ExportResult> {
     }
     const images = await embedPageImages(out, editorPage);
     drawPageAnnotations(page, editorPage, { font, form, usedFieldNames, context: out.context, dims, images });
+
+    const sourcePageNumber = source.pageIndex + 1;
+    if (existingFields.length > 0 && !fieldPagesDone.has(sourcePageNumber)) {
+      fieldPagesDone.add(sourcePageNumber);
+      applyExistingFormFields(page, sourcePageNumber, {
+        form,
+        usedFieldNames,
+        fields: existingFields,
+        values: fieldValues,
+        radioGroups,
+        radioGroupsDone,
+      });
+    }
     previousDims = { width: page.getWidth(), height: page.getHeight() };
+  }
+
+  // Register appearance streams for every field (editor-created and
+  // re-created alike), then flatten on request.
+  try {
+    form.updateFieldAppearances(font);
+  } catch {
+    /* An unsupported field font must not fail the export. */
+  }
+  if (state.flattenForm) {
+    try {
+      form.flatten();
+    } catch {
+      /* Flattening is best-effort; the values are already set either way. */
+    }
   }
 
   const bytes = await out.save();
   return { bytes, pageCount: document.pages.length, rasterizedPages };
+}
+
+interface ExistingFieldContext {
+  form: import('pdf-lib').PDFForm;
+  usedFieldNames: Set<string>;
+  fields: PdfFormField[];
+  values: Record<string, string | boolean>;
+  radioGroups: Map<string, PdfFormField[]>;
+  radioGroupsDone: Set<string>;
+}
+
+/**
+ * Re-create the source document's form fields on one output page, carrying
+ * the values the user typed in the form panel.
+ */
+function applyExistingFormFields(
+  page: import('pdf-lib').PDFPage,
+  pageNumber: number,
+  ctx: ExistingFieldContext,
+): void {
+  const { form, usedFieldNames, values } = ctx;
+
+  for (const field of ctx.fields) {
+    if (field.pageNumber !== pageNumber) continue;
+    if (field.type === 'signature' || field.readOnly) continue;
+    const name = field.name;
+    if (!name || usedFieldNames.has(name)) continue;
+
+    const box = {
+      x: field.x,
+      y: field.y,
+      width: Math.max(field.width, 8),
+      height: Math.max(field.height, 8),
+    };
+
+    try {
+      switch (field.type) {
+        case 'text': {
+          const text = sanitizeWinAnsi(String(values[name] ?? field.value ?? ''));
+          const created = form.createTextField(name);
+          created.addToPage(page, box);
+          if (text) created.setText(text);
+          usedFieldNames.add(name);
+          break;
+        }
+        case 'checkbox': {
+          const created = form.createCheckBox(name);
+          created.addToPage(page, box);
+          if (values[name] === true) created.check();
+          else created.uncheck();
+          usedFieldNames.add(name);
+          break;
+        }
+        case 'radio': {
+          if (ctx.radioGroupsDone.has(name)) break;
+          const group = ctx.radioGroups.get(name) ?? [field];
+          const selected = String(values[name] ?? '');
+          const created = form.createRadioGroup(name);
+          for (const option of group) {
+            const exportValue = option.exportValue ?? option.value ?? option.name;
+            if (!exportValue) continue;
+            created.addOptionToPage(exportValue, page, {
+              x: option.x,
+              y: option.y,
+              width: Math.max(option.width, 8),
+              height: Math.max(option.height, 8),
+            });
+            if (selected && selected === exportValue) created.select(exportValue);
+          }
+          ctx.radioGroupsDone.add(name);
+          usedFieldNames.add(name);
+          break;
+        }
+        case 'dropdown': {
+          const choices = (field.options ?? []).map((option) => sanitizeWinAnsi(option));
+          const created = form.createDropdown(name);
+          if (choices.length > 0) created.addOptions(choices);
+          created.addToPage(page, box);
+          const selected = String(values[name] ?? '');
+          if (selected) {
+            try {
+              created.select(sanitizeWinAnsi(selected));
+            } catch {
+              /* Value not in the option list: keep it as a free-text field. */
+            }
+          }
+          usedFieldNames.add(name);
+          break;
+        }
+        case 'listbox': {
+          const choices = (field.options ?? []).map((option) => sanitizeWinAnsi(option));
+          const created = form.createOptionList(name);
+          if (choices.length > 0) created.addOptions(choices);
+          created.addToPage(page, box);
+          const selected = String(values[name] ?? '');
+          if (selected) {
+            try {
+              created.select(sanitizeWinAnsi(selected));
+            } catch {
+              /* Same as above. */
+            }
+          }
+          usedFieldNames.add(name);
+          break;
+        }
+      }
+    } catch {
+      // A malformed field must not abort the whole export.
+    }
+  }
 }
 
 interface DrawContext {

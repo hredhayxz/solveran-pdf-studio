@@ -74,6 +74,32 @@ describe('EditorToolbar', () => {
     expect(getEditorState().tool).toBe('select');
   });
 
+  it('shows a Forms button only when the document has form fields, and edits flow to the store', async () => {
+    const { PDFDocument, StandardFonts } = await import('pdf-lib');
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([595, 842]);
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const form = doc.getForm();
+    const field = form.createTextField('full_name');
+    field.addToPage(page, { x: 60, y: 760, width: 240, height: 20 });
+    form.updateFieldAppearances(font);
+
+    await loadDocument(await doc.save(), 'form.pdf');
+    render(<EditorToolbar />);
+
+    const button = screen.getByRole('button', { name: /Form fields \(1\)/ });
+    fireEvent.click(button);
+
+    const dialog = await screen.findByTestId('form-fields-dialog');
+    expect(dialog).toBeInTheDocument();
+    const input = screen.getByLabelText('full_name');
+    fireEvent.change(input, { target: { value: 'Alhaz' } });
+    expect(getEditorState().formValues.full_name).toBe('Alhaz');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByTestId('form-fields-dialog')).toBeNull();
+  });
+
   it('the active tool button carries the filled primary style', () => {
     render(<EditorToolbar />);
     const selectButton = screen.getByRole('button', { name: 'Select' });

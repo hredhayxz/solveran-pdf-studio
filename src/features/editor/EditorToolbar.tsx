@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/icons';
 import type { IconName } from '../../components/icons';
 import {
@@ -20,6 +20,7 @@ import { downloadBytes, exportPdf } from './exportService';
 import { downloadZip, exportPagesAsImages } from '../../lib/convert/imageExportService';
 import { downloadText, recognizePdf } from '../../lib/ocr/ocrService';
 import type { ToolId } from './types';
+import { FormFieldsDialog } from './FormFieldsDialog';
 
 /**
  * Horizontal M3 tool rail: annotation tool pickers, undo/redo, zoom group,
@@ -170,6 +171,8 @@ export function EditorToolbar() {
   const state = useEditor();
   const zoomPercent = `${Math.round(state.zoom * 100)}%`;
   const openInputRef = useRef<HTMLInputElement | null>(null);
+  const [formsOpen, setFormsOpen] = useState(false);
+  const formFieldCount = new Set(state.formFields.map((field) => field.name)).size;
 
   const openFile = async (file: File): Promise<void> => {
     try {
@@ -330,6 +333,20 @@ export function EditorToolbar() {
           margin drives the split — two of them used to wrap Export PDF onto
           a lonely second row. */}
       <div className="flex shrink-0 items-center gap-1 lg:ml-auto">
+      {formFieldCount > 0 && (
+        <button
+          type="button"
+          aria-label={`Form fields (${formFieldCount})`}
+          title="Fill the form fields this PDF already has"
+          onClick={() => setFormsOpen(true)}
+          className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
+        >
+          <Icon name="tool-form-text" size={18} /> Forms
+          <span className="rounded-full bg-primary-container px-1.5 text-[11px] font-semibold text-on-primary-container">
+            {formFieldCount}
+          </span>
+        </button>
+      )}
       <button
         type="button"
         aria-label="Export as images"
@@ -361,6 +378,7 @@ export function EditorToolbar() {
       </button>
       </div>
     </div>
+    {formsOpen && <FormFieldsDialog onClose={() => setFormsOpen(false)} />}
     </>
   );
 }

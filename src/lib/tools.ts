@@ -73,7 +73,7 @@ export const TOOLS: Tool[] = [
     id: 'forms-links',
     name: 'Forms & Links',
     description:
-      'Fill existing AcroForms, add text fields, checkboxes, radios and dropdowns, insert clickable links, and flatten in one click.',
+      'Fill the AcroForm fields a PDF already has — text, checkbox, radio and dropdown — add new text fields and checkboxes, insert clickable links, and flatten everything into the page in one click.',
     category: 'Editor',
     icon: 'form',
   },
