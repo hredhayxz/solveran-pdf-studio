@@ -8,6 +8,7 @@
          theme controller so the mobile browser chrome always matches the
          effective (user-chosen) theme. -->
     <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>Solveran PDF Studio — Private, Offline PDF Editor & Toolkit</title>
@@ -16,7 +17,9 @@
       (function () {
         try {
           var stored = localStorage.getItem('solveran-theme');
-          var theme = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+          // Light is the default for first-time visitors; System remains an
+          // explicit choice they can make in the theme switcher.
+          var theme = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'light';
           var dark =
             theme === 'dark' ||
             (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);

@@ -23,9 +23,9 @@ const PREFERENCE_VALUES: readonly ThemePreference[] = ['system', 'light', 'dark'
 function loadPreference(): ThemePreference {
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
-    return PREFERENCE_VALUES.find((value) => value === stored) ?? 'system';
+    return PREFERENCE_VALUES.find((value) => value === stored) ?? 'light';
   } catch {
-    return 'system';
+    return 'light';
   }
 }
 
@@ -114,14 +114,18 @@ export function subscribeToTheme(listener: () => void): () => void {
 }
 
 export function setThemePreference(next: ThemePreference): void {
-  if (!PREFERENCE_VALUES.includes(next) || next === preference) return;
+  if (!PREFERENCE_VALUES.includes(next)) return;
+  const changed = next !== preference;
   preference = next;
+  // Persist even when it matches the current preference: the default is
+  // Light, and clicking Light must still record that as an explicit choice
+  // (otherwise a later OS change could silently move a "light" user).
   try {
     localStorage.setItem(THEME_STORAGE_KEY, next);
   } catch {
     /* Storage unavailable (private mode): keep in-memory preference. */
   }
-  emit();
+  if (changed) emit();
 }
 
 /** React binding: re-renders components on preference/resolution changes. */

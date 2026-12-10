@@ -37,14 +37,11 @@ describe('app shell', () => {
     expect(container.querySelectorAll('main h2').length).toBeGreaterThanOrEqual(3);
   });
 
-  it('provides a theme toggle that cycles system → light → dark with exact labels', () => {
+  it('provides a theme toggle that cycles light → dark → system with exact labels', () => {
     render(<App />);
     const toggle = screen.getByRole('button', { name: /theme/i });
 
-    expect(document.documentElement.classList.contains('dark')).toBe(false);
-    expect(toggle.getAttribute('aria-label')).toBe(THEME_LABELS.system);
-
-    fireEvent.click(toggle); // system -> light
+    // Light is the first-visit default.
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(toggle.getAttribute('aria-label')).toBe(THEME_LABELS.light);
 
@@ -55,13 +52,16 @@ describe('app shell', () => {
     fireEvent.click(toggle); // dark -> system
     expect(document.documentElement.classList.contains('dark')).toBe(false);
     expect(toggle.getAttribute('aria-label')).toBe(THEME_LABELS.system);
+
+    fireEvent.click(toggle); // system -> light
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(toggle.getAttribute('aria-label')).toBe(THEME_LABELS.light);
   });
 
   it('persists the toggled theme across the mock reload', () => {
     render(<App />);
     const toggle = screen.getByRole('button', { name: /theme/i });
-    fireEvent.click(toggle);
-    fireEvent.click(toggle); // now dark
+    fireEvent.click(toggle); // light -> dark
     expect(window.localStorage.getItem('solveran-theme')).toBe('dark');
   });
 

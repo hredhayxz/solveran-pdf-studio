@@ -67,11 +67,6 @@ function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-const BG = hexToRgb('#0b57d0');
-const PAGE = hexToRgb('#ffffff');
-const FOLD = hexToRgb('#aecbfa');
-const LINE = hexToRgb('#0842a0');
-
 /** Distance to a rounded-rect boundary; negative inside. */
 function sdRoundRect(x, y, cx, cy, hw, hh, r) {
   const qx = Math.abs(x - cx) - (hw - r);
@@ -79,6 +74,29 @@ function sdRoundRect(x, y, cx, cy, hw, hh, r) {
   const ox = Math.max(qx, 0);
   const oy = Math.max(qy, 0);
   return Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0) - r;
+}
+
+// Palette matches src/components/Logo.tsx exactly.
+const BG_START = hexToRgb('#0b57d0');
+const BG_END = hexToRgb('#4c8dff');
+const PAGE = hexToRgb('#ffffff');
+const FOLD = hexToRgb('#aecbfa');
+const STROKE = hexToRgb('#0b57d0');
+const FAINT = [194, 205, 223]; // stroke at 25% over white
+
+/** Diagonal gradient across the badge. */
+function bgAt(x, y) {
+  const t = Math.min(1, Math.max(0, (x / 512 + y / 512) / 2));
+  return [
+    Math.round(BG_START[0] + (BG_END[0] - BG_START[0]) * t),
+    Math.round(BG_START[1] + (BG_END[1] - BG_START[1]) * t),
+    Math.round(BG_START[2] + (BG_END[2] - BG_START[2]) * t),
+  ];
+}
+
+/** Signature curve across the page: two soft humps, as in the SVG mark. */
+function signatureY(x) {
+  return 258 + 34 * Math.sin(((x - 198) / 144) * Math.PI * 2);
 }
 
 /**
@@ -109,9 +127,10 @@ function render(size, maskable) {
           let color = null;
           // Background badge (rounded for "any", full-bleed for maskable).
           if (sdRoundRect(x, y, 256, 256, 256, 256, corner) <= 0) {
+            color = bgAt(x, y);
             // White page with a folded top-right corner.
             const inPage = sdRoundRect(x, y, 256, 252, 118, 148, 14) <= 0;
-            const f = 52; // fold size
+            const f = 60; // fold size
             const right = 256 + 118;
             const top = 252 - 148;
             const inCut =
@@ -127,21 +146,13 @@ function render(size, maskable) {
             // Cut corner shows the background; fold flap over the page
             // diagonal; remaining page surface stays white.
             if (inPage && !inCut) color = inFold ? FOLD : PAGE;
-            if (color) {
-              // Text lines on the page (skip the fold zone).
-              const lineIdx = Math.floor((y - (252 - 148)) / 74); // 3 lines at 74u pitch
-              const lineTop = 252 - 148 + 74 * lineIdx + 30;
-              const lineH = 16;
-              const inLine =
-                lineIdx >= 0 &&
-                lineIdx <= 2 &&
-                y >= lineTop &&
-                y <= lineTop + lineH &&
-                x >= 256 - 88 &&
-                x <= 256 + 48;
-              if (inLine) color = LINE;
+            if (color && color !== FOLD) {
+              // Signature stroke.
+              const inStrokeX = x >= 198 - 12 && x <= 342 + 12;
+              if (inStrokeX && Math.abs(y - signatureY(x)) <= 12) color = STROKE;
+              // Faint baseline.
+              if (y >= 330 && y <= 350 && x >= 198 && x <= 314) color = FAINT;
             }
-            if (!color) color = BG;
           }
           if (color) {
             r += color[0];

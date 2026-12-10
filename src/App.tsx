@@ -22,6 +22,7 @@ const ToolsWorkspace = lazy(() =>
 import type { PendingFile } from './features/editor/EditorWorkspace';
 import type { ToolboxToolId } from './features/tools/catalog';
 import { Icon } from './components/icons';
+import { Logo } from './components/Logo';
 
 type View = 'landing' | 'editor' | 'tools';
 
@@ -82,11 +83,7 @@ export default function App() {
               }}
               className="m3-state flex min-h-11 min-w-0 items-center gap-3 rounded-full py-1 pl-1 pr-4"
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary-container text-on-primary-container">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
-                  <path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm8 1.5V8h4.5L14 3.5ZM8 12h8v2H8v-2Zm0 4h8v2H8v-2Z" />
-                </svg>
-              </span>
+              <Logo size={40} className="shrink-0" />
               <span className="truncate text-base font-semibold tracking-tight sm:text-lg">
                 Solveran <span className="text-primary">PDF Studio</span>
               </span>

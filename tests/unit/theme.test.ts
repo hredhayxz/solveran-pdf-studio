@@ -25,15 +25,16 @@ describe('theme controller', () => {
     }
   });
 
-  it('defaults to the system preference resolved against the OS setting', () => {
+  it('defaults to Light for a first-time visitor', () => {
     const snapshot = getThemeSnapshot();
-    expect(snapshot.preference).toBe('system');
+    expect(snapshot.preference).toBe('light');
     expect(snapshot.isDark).toBe(false);
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('resolves system+dark OS setting to the dark theme class', () => {
     setSystemPrefersDark(true);
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'system');
     resetTheme();
     expect(getThemeSnapshot()).toMatchObject({ preference: 'system', isDark: true });
     expect(document.documentElement.classList.contains('dark')).toBe(true);
@@ -107,10 +108,10 @@ describe('theme controller', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to system when stored value is corrupt', () => {
+  it('falls back to light when the stored value is corrupt', () => {
     window.localStorage.setItem(THEME_STORAGE_KEY, 'sepia');
     resetTheme();
-    expect(getThemeSnapshot().preference).toBe('system');
+    expect(getThemeSnapshot().preference).toBe('light');
   });
 
   it('syncs the mobile browser-chrome color (meta theme-color) with the effective theme', () => {

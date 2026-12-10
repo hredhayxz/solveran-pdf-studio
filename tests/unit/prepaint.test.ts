@@ -63,6 +63,8 @@ describe('pre-paint theme script', () => {
   });
 
   it('resolves the system scheme and colors the mobile browser chrome to match', () => {
+    // Light is the first-visit default, so opt into System explicitly here.
+    window.localStorage.setItem('solveran-theme', 'system');
     setSystemPrefersDark(true);
     runPrePaintScript();
     expect(document.documentElement.classList.contains('dark')).toBe(true);

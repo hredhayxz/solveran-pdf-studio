@@ -82,6 +82,19 @@ const GLYPHS = {
   pages: 'article',
   properties: 'tune',
   'photo-library': 'photo_library',
+  mail: 'mail',
+};
+
+/**
+ * Brand marks come from Simple Icons (CC0-licensed path data), not Material
+ * Symbols — they are trademarks, not UI glyphs, and Material has no equivalent.
+ */
+const BRAND_GLYPHS = {
+  facebook: 'facebook',
+  linkedin: 'linkedin',
+  x: 'x',
+  leetcode: 'leetcode',
+  codeforces: 'codeforces',
 };
 
 /** GitHub's mark is a brand glyph — not in Material Symbols. */
@@ -104,6 +117,23 @@ for (const [appName, materialName] of Object.entries(GLYPHS)) {
   const d = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]).join(' ');
   if (!viewBox || !d) {
     missing.push(`${appName} (${materialName}): unparseable SVG`);
+    continue;
+  }
+  resolved[appName] = { viewBox, d };
+}
+
+for (const [appName, slug] of Object.entries(BRAND_GLYPHS)) {
+  const url = `https://cdn.jsdelivr.net/npm/simple-icons@13/icons/${slug}.svg`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    missing.push(`${appName} (${slug}): HTTP ${res.status}`);
+    continue;
+  }
+  const svg = await res.text();
+  const viewBox = /viewBox="([^"]+)"/.exec(svg)?.[1] ?? '0 0 24 24';
+  const d = [...svg.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map((m) => m[1]).join(' ');
+  if (!d) {
+    missing.push(`${appName} (${slug}): unparseable SVG`);
     continue;
   }
   resolved[appName] = { viewBox, d };
