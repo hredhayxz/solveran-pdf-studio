@@ -21,3 +21,7 @@ coverage/
 .env.*
 
 .wrangler/
+
+# E2E harness output (fixtures are generated, artifacts are per-run)
+e2e/fixtures/
+e2e/artifacts/

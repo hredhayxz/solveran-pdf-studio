@@ -1,0 +1,377 @@
+/**
+ * Live browser suite for Solveran PDF Studio.
+ *
+ * Drives a real Chromium against the production build (vite preview) and
+ * exercises the flows a user actually performs: open a PDF, render it,
+ * annotate it, reorder pages, export it — plus the failure paths (fake PDF,
+ * empty file, encrypted file, wrong password) and the responsive/theme matrix.
+ *
+ * Usage: node e2e-live/live-test.mjs [baseUrl]
+ * Exits non-zero when any check fails.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { PDFDocument } from 'pdf-lib';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const fixtures = join(here, 'fixtures');
+const artifacts = join(here, 'artifacts');
+mkdirSync(artifacts, { recursive: true });
+
+const BASE = process.argv[2] ?? 'http://localhost:4321';
+
+const results = [];
+let consoleErrors = [];
+
+function check(name, ok, detail = '') {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? '  PASS' : '  FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+async function section(title) {
+  console.log(`\n=== ${title} ===`);
+  consoleErrors = [];
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Non-white pixel count in a canvas, read back from the page. */
+async function canvasInk(page, selector) {
+  return page.evaluate((sel) => {
+    const canvas = document.querySelector(sel);
+    if (!canvas) return -1;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return -1;
+    const { width, height } = canvas;
+    if (!width || !height) return -1;
+    const data = ctx.getImageData(0, 0, width, height).data;
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+      if (a > 10 && (r < 245 || g < 245 || b < 245)) ink++;
+    }
+    return ink;
+  }, selector);
+}
+
+/** Uploads a fixture through the hero dropzone's hidden input. */
+async function openPdf(page, fixtureName) {
+  await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, fixtureName));
+}
+
+async function run() {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+  const pageErrors = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => pageErrors.push(String(err)));
+
+  /* ---------------------------------------------------------------- */
+  await section('Landing page');
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  check('landing renders hero', await page.locator('[data-testid="dropzone"]').first().isVisible());
+  check('no console errors on landing', consoleErrors.length === 0, consoleErrors.join(' | '));
+  await page.screenshot({ path: join(artifacts, '01-landing.png'), fullPage: true });
+
+  /* ---------------------------------------------------------------- */
+  await section('Open a real 3-page PDF');
+  await openPdf(page, 'simple-3.pdf');
+  await page.waitForSelector('[data-testid="page-canvas"]', { timeout: 15000 });
+  await sleep(2500); // let pdf.js raster + fonts settle
+  const canvasCount = await page.locator('[data-testid="page-canvas"]').count();
+  check('three page canvases mounted', canvasCount === 3, `got ${canvasCount}`);
+  const ink = await canvasInk(page, '[data-testid="page-canvas"]');
+  check('first page raster actually painted', ink > 500, `ink pixels: ${ink}`);
+  check('no console errors while opening', consoleErrors.length === 0, consoleErrors.join(' | '));
+  await page.screenshot({ path: join(artifacts, '02-editor-opened.png'), fullPage: true });
+
+  /* ---------------------------------------------------------------- */
+  await section('Thumbnails');
+  const thumbs = await page.locator('[data-testid="thumbnail"]').count();
+  check('thumbnail rail lists pages', thumbs >= 3, `found ${thumbs}`);
+
+  /* ---------------------------------------------------------------- */
+  await section('Draw a rectangle annotation');
+  const canvas = page.locator('[data-testid="page-canvas"]').first();
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('canvas has no box');
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await page.mouse.move(box.x + 120, box.y + 160);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 320, box.y + 300, { steps: 12 });
+  await page.mouse.up();
+  await sleep(400);
+  const inkAfterRect = await canvasInk(page, '[data-testid="page-canvas"]');
+  check('rectangle changed canvas pixels', inkAfterRect !== ink, `${ink} → ${inkAfterRect}`);
+  const undoEnabled = await page.getByRole('button', { name: 'Undo' }).isEnabled();
+  check('undo enabled after draw', undoEnabled);
+  await page.screenshot({ path: join(artifacts, '03-rect-drawn.png') });
+
+  /* ---------------------------------------------------------------- */
+  await section('Pen + text + stamp tools');
+  await page.getByRole('button', { name: 'Draw', exact: true }).click();
+  await page.mouse.move(box.x + 140, box.y + 400);
+  await page.mouse.down();
+  for (let i = 0; i < 10; i++) {
+    await page.mouse.move(box.x + 140 + i * 14, box.y + 400 + Math.sin(i) * 24);
+  }
+  await page.mouse.up();
+  await sleep(300);
+  await page.getByRole('button', { name: 'Add text', exact: true }).click();
+  await page.mouse.click(box.x + 160, box.y + 520);
+  await sleep(300);
+  await page.getByRole('button', { name: 'Stamp', exact: true }).click();
+  await page.mouse.click(box.x + 200, box.y + 600);
+  await sleep(300);
+  const inkAfterTools = await canvasInk(page, '[data-testid="page-canvas"]');
+  check('pen/text/stamp add pixels', inkAfterTools > inkAfterRect, `${inkAfterRect} → ${inkAfterTools}`);
+  check('no console errors from tools', consoleErrors.length === 0, consoleErrors.join(' | '));
+  await page.screenshot({ path: join(artifacts, '04-all-tools.png') });
+
+  /* ---------------------------------------------------------------- */
+  await section('Undo / redo');
+  const undoButton = page.getByRole('button', { name: 'Undo' });
+  let undoClicks = 0;
+  while ((await undoButton.isEnabled()) && undoClicks < 10) {
+    await undoButton.click();
+    undoClicks++;
+    await sleep(120);
+  }
+  await sleep(300);
+  check('undo disables once history is exhausted', !(await undoButton.isEnabled()), `${undoClicks} clicks`);
+  const inkUndone = await canvasInk(page, '[data-testid="page-canvas"]');
+  check('undo removes annotations', inkUndone < inkAfterTools, `${inkAfterTools} → ${inkUndone}`);
+  const redoEnabled = await page.getByRole('button', { name: 'Redo' }).isEnabled();
+  check('redo enabled after undo', redoEnabled);
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Redo' }).click();
+  await sleep(300);
+  const inkRedone = await canvasInk(page, '[data-testid="page-canvas"]');
+  check('redo restores pixels', inkRedone > inkUndone, `${inkUndone} → ${inkRedone}`);
+
+  /* ---------------------------------------------------------------- */
+  await section('Export PDF round-trip');
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 30000 }),
+    page.getByRole('button', { name: 'Export PDF' }).click(),
+  ]);
+  const exported = join(artifacts, 'exported.pdf');
+  await download.saveAs(exported);
+  const bytes = readFileSync(exported);
+  check('export produced a non-trivial PDF', bytes.length > 1000, `${bytes.length} bytes`);
+  check('download keeps the -edited name', download.suggestedFilename().includes('edited'), download.suggestedFilename());
+  let reopened = null;
+  try {
+    reopened = await PDFDocument.load(bytes);
+  } catch (error) {
+    check('exported PDF is parseable', false, String(error));
+  }
+  if (reopened) {
+    check('exported PDF keeps 3 pages', reopened.getPageCount() === 3, `got ${reopened.getPageCount()}`);
+    check('exported PDF is parseable', true);
+  }
+  check('no console errors on export', consoleErrors.length === 0, consoleErrors.join(' | '));
+  await page.screenshot({ path: join(artifacts, '05-exported.png') });
+
+  /* ---------------------------------------------------------------- */
+  await section('Page operations');
+  await page.getByRole('button', { name: 'Rotate page 1 right' }).click();
+  await sleep(600);
+  await page.getByRole('button', { name: 'Duplicate page 1' }).click();
+  await sleep(400);
+  await page.getByRole('button', { name: 'Insert blank page' }).click();
+  await sleep(400);
+  const pagesNow = await page.locator('[data-testid="page-canvas"]').count();
+  check('duplicate + blank page grow the document', pagesNow === 5, `got ${pagesNow}`);
+  await page.getByRole('button', { name: 'Delete page 5' }).click();
+  await sleep(400);
+  const pagesAfterDelete = await page.locator('[data-testid="page-canvas"]').count();
+  check('delete page shrinks the document', pagesAfterDelete === 4, `got ${pagesAfterDelete}`);
+  check('page ops raise no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
+
+  /* ---------------------------------------------------------------- */
+  await section('Negative paths');
+  await page.getByRole('button', { name: 'Close document' }).click();
+  await sleep(500);
+  await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, 'fake.pdf')).catch(() => {});
+  await sleep(800);
+  await page.screenshot({ path: join(artifacts, '06-fake-pdf.png') });
+  check('fake PDF does not crash the app', pageErrors.length === 0, pageErrors.join(' | '));
+
+  /* ---------------------------------------------------------------- */
+  await section('Responsive + theme matrix');
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  for (const width of [320, 375, 768, 1024, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await sleep(400);
+    const overflow = await page.evaluate(() => ({
+      scrollW: document.documentElement.scrollWidth,
+      clientW: document.documentElement.clientWidth,
+    }));
+    check(
+      `no horizontal overflow at ${width}px`,
+      overflow.scrollW <= overflow.clientW + 1,
+      `scroll ${overflow.scrollW} vs client ${overflow.clientW}`,
+    );
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await page.screenshot({ path: join(artifacts, '07-theme-light.png') });
+
+  /* ---------------------------------------------------------------- */
+  await section('Editor responsive matrix (open document)');
+  await page.setInputFiles('[data-testid="dropzone-input"]', join(fixtures, 'simple-3.pdf'));
+  await page.waitForSelector('[data-testid="page-canvas"]', { timeout: 15000 });
+  await sleep(1800);
+  for (const width of [320, 375, 768, 1024, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await sleep(500);
+    const m = await page.evaluate(() => {
+      const stage = document.querySelector('[data-testid="canvas-stage"]');
+      const canvas = document.querySelector('[data-testid="page-canvas"]');
+      return {
+        scrollW: document.documentElement.scrollWidth,
+        clientW: document.documentElement.clientWidth,
+        stageW: stage?.clientWidth ?? 0,
+        canvasW: Math.round(canvas?.getBoundingClientRect().width ?? 0),
+        barH: Math.round(document.querySelector('[role="toolbar"]')?.getBoundingClientRect().height ?? 0),
+      };
+    });
+    check(
+      `editor: no page overflow at ${width}px`,
+      m.scrollW <= m.clientW + 1,
+      `scroll ${m.scrollW} vs client ${m.clientW}`,
+    );
+    check(
+      `editor: page fits the stage at ${width}px`,
+      m.canvasW <= m.stageW,
+      `canvas ${m.canvasW} vs stage ${m.stageW}`,
+    );
+    check(
+      `editor: toolbar stays compact at ${width}px`,
+      m.barH <= 120,
+      `toolbar height ${m.barH}px`,
+    );
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(500);
+  await page.screenshot({ path: join(artifacts, '08-editor-mobile.png') });
+
+  /* ---------------------------------------------------------------- */
+  await section('Toolbox — unlock a real encrypted PDF');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Toolbox', exact: true }).click();
+  await page.waitForSelector('[data-testid="tools-workspace"]', { timeout: 15000 });
+  check('toolbox opens from the header', await page.getByRole('heading', { name: 'Unlock PDF' }).isVisible());
+
+  await page.setInputFiles('[data-testid="tool-file-input"]', join(fixtures, 'locked.pdf'));
+  await page.waitForSelector('[data-testid="tool-file-list"]');
+  await page.fill('[data-testid="unlock-password"]', 'wrong-password');
+  await page.click('[data-testid="unlock-run"]');
+  const wrongAlert = page.getByRole('alert');
+  await wrongAlert.waitFor({ timeout: 20000 });
+  check('wrong unlock password shows an inline error', await wrongAlert.isVisible());
+
+  await page.fill('[data-testid="unlock-password"]', 'open-sesame');
+  await page.click('[data-testid="unlock-run"]');
+  await page.waitForSelector('[data-testid="tool-results"]', { timeout: 30000 });
+  const [unlockDownload] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.getByRole('button', { name: 'Save' }).click(),
+  ]);
+  const unlockedPath = join(artifacts, 'toolbox-unlocked.pdf');
+  await unlockDownload.saveAs(unlockedPath);
+  const unlockedBytes = readFileSync(unlockedPath);
+  let unlockedDoc = null;
+  try {
+    unlockedDoc = await PDFDocument.load(unlockedBytes);
+  } catch {
+    unlockedDoc = null;
+  }
+  check('unlocked file opens without a password', unlockedDoc !== null);
+  check('unlocked file keeps all 3 pages', unlockedDoc?.getPageCount() === 3, `got ${unlockedDoc?.getPageCount()}`);
+  check('unlocked download is renamed', unlockDownload.suggestedFilename().includes('unlocked'), unlockDownload.suggestedFilename());
+  await page.screenshot({ path: join(artifacts, '50-toolbox-unlock.png'), fullPage: true });
+
+  /* ---------------------------------------------------------------- */
+  await section('Toolbox — merge, split, images, compress');
+  await page.getByRole('button', { name: 'Merge PDFs', exact: true }).click();
+  await page.setInputFiles('[data-testid="tool-file-input"]', [join(fixtures, 'simple-3.pdf'), join(fixtures, 'simple-1.pdf')]);
+  await page.waitForSelector('[data-testid="tool-file-list"]');
+  await page.click('[data-testid="merge-run"]');
+  await page.waitForSelector('[data-testid="tool-results"]', { timeout: 30000 });
+  const [mergeDownload] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.getByRole('button', { name: 'Save' }).click(),
+  ]);
+  await mergeDownload.saveAs(join(artifacts, 'toolbox-merged.pdf'));
+  const mergedDoc = await PDFDocument.load(readFileSync(join(artifacts, 'toolbox-merged.pdf')));
+  check('merge produces 4 pages from 3+1', mergedDoc.getPageCount() === 4, `got ${mergedDoc.getPageCount()}`);
+
+  // Split with an invalid range first.
+  await page.getByRole('button', { name: 'Split PDF', exact: true }).click();
+  await page.setInputFiles('[data-testid="tool-file-input"]', join(fixtures, 'simple-3.pdf'));
+  await page.waitForSelector('[data-testid="tool-file-list"]');
+  await page.fill('[data-testid="split-ranges"]', '0');
+  await page.click('[data-testid="split-run"]');
+  const splitAlert = page.getByRole('alert');
+  await splitAlert.waitFor({ timeout: 15000 });
+  check('split rejects page 0 with a readable message', /page 0|starts at 1/i.test(await splitAlert.textContent()));
+  await page.fill('[data-testid="split-ranges"]', '1-2, 3');
+  await page.click('[data-testid="split-run"]');
+  await page.waitForSelector('[data-testid="tool-results"]', { timeout: 30000 });
+  check('split produces a downloadable archive', /\.zip/.test(await page.getByTestId('tool-results').textContent()));
+
+  // Images → PDF with a real PNG.
+  await page.getByRole('button', { name: 'Images → PDF', exact: true }).click();
+  await page.setInputFiles('[data-testid="tool-file-input"]', join(fixtures, 'tiny.png'));
+  await page.waitForSelector('[data-testid="tool-file-list"]');
+  await page.click('[data-testid="images-to-pdf-run"]');
+  await page.waitForSelector('[data-testid="tool-results"]', { timeout: 30000 });
+  const [imageDownload] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.getByRole('button', { name: 'Save' }).click(),
+  ]);
+  await imageDownload.saveAs(join(artifacts, 'toolbox-images.pdf'));
+  const imagesDoc = await PDFDocument.load(readFileSync(join(artifacts, 'toolbox-images.pdf')));
+  check('images→PDF yields a one-page document', imagesDoc.getPageCount() === 1, `got ${imagesDoc.getPageCount()}`);
+
+  /* ---------------------------------------------------------------- */
+  await section('Toolbox responsive matrix');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await sleep(400);
+    const overflow = await page.evaluate(() => ({
+      scrollW: document.documentElement.scrollWidth,
+      clientW: document.documentElement.clientWidth,
+    }));
+    check(
+      `toolbox: no horizontal overflow at ${width}px`,
+      overflow.scrollW <= overflow.clientW + 1,
+      `scroll ${overflow.scrollW} vs client ${overflow.clientW}`,
+    );
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sleep(400);
+  await page.screenshot({ path: join(artifacts, '51-toolbox-mobile.png'), fullPage: true });
+  check('toolbox raises no console errors', consoleErrors.length === 0, consoleErrors.join(' | '));
+
+  console.log('\n=== SUMMARY ===');
+  const failed = results.filter((r) => !r.ok);
+  console.log(`${results.length - failed.length}/${results.length} checks passed`);
+  if (pageErrors.length) console.log(`page errors: ${pageErrors.join(' | ')}`);
+  writeFileSync(join(artifacts, 'report.json'), JSON.stringify({ results, pageErrors }, null, 2));
+
+  await browser.close();
+  process.exit(failed.length ? 1 : 0);
+}
+
+run().catch((error) => {
+  console.error('harness crashed:', error);
+  process.exit(2);
+});

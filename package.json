@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Solveran PDF Studio — a blazing-fast, 100% client-side, offline-capable PWA PDF editor and all-in-one PDF utility suite.",
+  "description": "Solveran PDF Studio \u2014 a blazing-fast, 100% client-side, offline-capable PWA PDF editor and all-in-one PDF utility suite.",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
@@ -13,7 +13,10 @@
     "test:watch": "vitest",
     "check:bundle": "node scripts/check-bundle.mjs",
     "icons": "node scripts/generate-icons.mjs",
-    "typecheck": "tsc -b --pretty"
+    "typecheck": "tsc -b --pretty",
+    "test:e2e": "node e2e/run.mjs",
+    "test:all": "npm run test && npm run build && npm run check:bundle && npm run test:e2e",
+    "icons:material": "node scripts/fetch-material-icons.mjs"
   },
   "dependencies": {
     "framer-motion": "^12.0.0",
@@ -36,6 +39,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
     "jsdom": "^26.0.0",
+    "playwright": "^1.65.2",
     "qpdf-wasm": "^0.1.0",
     "tailwindcss": "^4.1.0",
     "typescript": "~5.9.0",
