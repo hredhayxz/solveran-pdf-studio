@@ -32,8 +32,9 @@ describe('pagePointToCanvas (pdf.js viewport convention)', () => {
     expectPoint(pagePointToCanvas({ x: 213, y: 100 }, A4, 90, 1), 100, 213);
   });
 
-  it('T=180: (100,700) → (495.28, 141.89)', () => {
-    expectPoint(pagePointToCanvas({ x: 100, y: 700 }, A4, 180, 1), 495.28, 141.89);
+  it('T=180: (100,700) → (495.28, 700)', () => {
+    // pdf.js transform for 180° is [-1,0,0,1,W,0]: x mirrors, y does NOT.
+    expectPoint(pagePointToCanvas({ x: 100, y: 700 }, A4, 180, 1), 495.28, 700);
   });
 
   it('T=270: (100,700) → (141.89, 495.28)', () => {

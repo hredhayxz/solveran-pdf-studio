@@ -62,7 +62,7 @@ export function pagePointToCanvas(
     case 90:
       return { x: y * scale, y: x * scale };
     case 180:
-      return { x: (W - x) * scale, y: (H - y) * scale };
+      return { x: (W - x) * scale, y: y * scale };
     case 270:
       return { x: (H - y) * scale, y: (W - x) * scale };
     case 0:
@@ -85,7 +85,7 @@ export function canvasPointToPage(
     case 90:
       return { x: cy, y: cx };
     case 180:
-      return { x: W - cx, y: H - cy };
+      return { x: W - cx, y: cy };
     case 270:
       return { x: W - cy, y: H - cx };
     case 0:
