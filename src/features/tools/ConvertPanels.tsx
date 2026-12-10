@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { ToolAlert, ToolButton, ToolInput, ToolResults, ToolSelect, ToolToggle, FilePicker } from './ui';
 import { useToolRun } from './run';
-import { runExtract, runImagesToPdf, runPageNumbers, runWatermark } from './actions';
+import {
+  runExtract,
+  runImagesToPdf,
+  runOcrSearchable,
+  runOcrText,
+  runPageNumbers,
+  runWatermark,
+} from './actions';
 import type { PageNumberOptions } from '../../lib/pdf/types';
 import type { PageSizePreset } from '../../lib/convert/imageImportService';
 import type { PickedFile } from './ui';
@@ -286,6 +293,74 @@ export function ExtractPanel() {
       <ToolResults outputs={outputs} onDownload={save} />
       <ToolButton type="submit" disabled={!file || busy} data-testid="extract-run">
         {busy ? 'Extracting…' : 'Extract pages'}
+      </ToolButton>
+    </form>
+  );
+}
+
+
+const OCR_LANGUAGES = [
+  { value: 'eng', label: 'English' },
+  { value: 'ben', label: 'Bengali' },
+  { value: 'hin', label: 'Hindi' },
+  { value: 'ara', label: 'Arabic' },
+  { value: 'spa', label: 'Spanish' },
+  { value: 'fra', label: 'French' },
+  { value: 'deu', label: 'German' },
+  { value: 'chi_sim', label: 'Chinese (simplified)' },
+  { value: 'jpn', label: 'Japanese' },
+] as const;
+
+export function OcrPanel() {
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [language, setLanguage] = useState<string>('eng');
+  const [ranges, setRanges] = useState('');
+  const [outputMode, setOutputMode] = useState<'text' | 'searchable'>('searchable');
+  const { outputs, error, busy, run, save } = useToolRun();
+  const file = files[0];
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      aria-label="OCR"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!file) return;
+        void run(() =>
+          outputMode === 'text'
+            ? runOcrText(file, ranges, { language })
+            : runOcrSearchable(file, ranges, { language }),
+        );
+      }}
+    >
+      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a scanned PDF" />
+      <ToolSelect
+        label="Language"
+        value={language}
+        onChange={(value) => setLanguage(value)}
+        options={OCR_LANGUAGES}
+      />
+      <ToolInput
+        label="Pages (optional)"
+        value={ranges}
+        onChange={setRanges}
+        placeholder="Leave empty for every page — e.g. 1-3, 5"
+        hint="Recognition runs locally in a Web Worker; the first run downloads language data once."
+        data-testid="ocr-ranges"
+      />
+      <ToolSelect
+        label="Output"
+        value={outputMode}
+        onChange={(value) => setOutputMode(value)}
+        options={[
+          { value: 'searchable', label: 'Searchable PDF — invisible text layer over the scan' },
+          { value: 'text', label: 'Plain text (.txt)' },
+        ]}
+      />
+      {error && <ToolAlert>{error}</ToolAlert>}
+      <ToolResults outputs={outputs} onDownload={save} />
+      <ToolButton type="submit" disabled={!file || busy} data-testid="ocr-run">
+        {busy ? 'Recognizing…' : 'Run OCR'}
       </ToolButton>
     </form>
   );

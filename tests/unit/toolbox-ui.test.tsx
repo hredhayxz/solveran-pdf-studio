@@ -117,6 +117,15 @@ describe('ToolsWorkspace', () => {
     expect(results).toHaveTextContent('fixture-p3-1.pdf');
   }, LONG);
 
+  it('offers OCR with a searchable-PDF output and stays disabled until a file is picked', () => {
+    render(<ToolsWorkspace initialTool="ocr" />);
+    expect(screen.getByRole('heading', { name: 'OCR' })).toBeInTheDocument();
+    const output = screen.getByLabelText('Output') as HTMLSelectElement;
+    expect(output.value).toBe('searchable');
+    expect(output.textContent).toContain('invisible text layer');
+    expect(screen.getByTestId('ocr-run')).toBeDisabled();
+  });
+
   it('reports a wrong unlock password without crashing', async () => {
     const { encrypt } = await import('../../src/lib/pdf/pdfSecurityService');
     const locked = await encrypt(await createSimplePdf(1), {

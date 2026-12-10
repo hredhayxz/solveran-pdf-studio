@@ -5,6 +5,7 @@ import { CompressPanel, MergePanel, SplitPanel } from './OrganizePanels';
 import {
   ExtractPanel,
   ImagesToPdfPanel,
+  OcrPanel,
   PageNumbersPanel,
   WatermarkPanel,
 } from './ConvertPanels';
@@ -36,6 +37,7 @@ const PANELS: Record<ToolboxToolId, () => ReactElement> = {
   'images-to-pdf': ImagesToPdfPanel,
   watermark: WatermarkPanel,
   'page-numbers': PageNumbersPanel,
+  ocr: OcrPanel,
 };
 
 export function ToolsWorkspace({

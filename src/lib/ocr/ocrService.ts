@@ -27,11 +27,23 @@ export interface OcrOptions {
   onProgress?: (progress: number, pageNumber: number) => void;
 }
 
+export interface OcrWord {
+  text: string;
+  /** Bounding box in the rendered image's pixel space. */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  confidence: number;
+}
+
 export interface OcrPageResult {
   pageNumber: number;
   text: string;
   /** Average word confidence 0–100 as reported by tesseract. */
   confidence: number;
+  /** Word-level boxes, when the caller needs a searchable text layer. */
+  words?: OcrWord[];
 }
 
 export interface OcrResult {
@@ -47,8 +59,22 @@ export function assembleText(pages: OcrPageResult[]): string {
     .join('\n\n');
 }
 
+interface TesseractWord {
+  text?: string;
+  confidence?: number;
+  bbox?: { x0: number; y0: number; x1: number; y1: number };
+}
+
 interface TesseractRecognizeResult {
-  data: { text: string; confidence: number };
+  data: {
+    text: string;
+    confidence: number;
+    blocks?: Array<{
+      paragraphs?: Array<{
+        lines?: Array<{ words?: TesseractWord[] }>;
+      }>;
+    }> | null;
+  };
 }
 
 type TesseractModule = {
@@ -57,7 +83,11 @@ type TesseractModule = {
     oem?: number,
     options?: Record<string, unknown>,
   ): Promise<{
-    recognize(image: unknown): Promise<TesseractRecognizeResult>;
+    recognize(
+      image: unknown,
+      options?: Record<string, unknown>,
+      output?: Record<string, boolean>,
+    ): Promise<TesseractRecognizeResult>;
     terminate(): Promise<unknown>;
   }>;
 };
@@ -110,11 +140,33 @@ export async function recognizePdf(
         ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
         ...(options.password !== undefined ? { password: options.password } : {}),
       });
-      const result = await worker.recognize(dataUrl);
+      // `blocks` gives word-level boxes, which the searchable-layer builder
+      // needs; the plain text output is unchanged.
+      const result = await worker.recognize(dataUrl, {}, { blocks: true, text: true });
+      const words: OcrWord[] = [];
+      for (const block of result.data.blocks ?? []) {
+        for (const paragraph of block.paragraphs ?? []) {
+          for (const line of paragraph.lines ?? []) {
+            for (const word of line.words ?? []) {
+              const text = (word.text ?? '').trim();
+              if (!text || !word.bbox) continue;
+              words.push({
+                text,
+                x0: word.bbox.x0,
+                y0: word.bbox.y0,
+                x1: word.bbox.x1,
+                y1: word.bbox.y1,
+                confidence: word.confidence ?? 0,
+              });
+            }
+          }
+        }
+      }
       pages.push({
         pageNumber: page,
         text: result.data.text ?? '',
         confidence: result.data.confidence ?? 0,
+        ...(words.length > 0 ? { words } : {}),
       });
       options.onProgress?.((index + 1) / requested.length, page);
     }

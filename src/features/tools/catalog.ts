@@ -19,7 +19,8 @@ export type ToolboxToolId =
   | 'compress'
   | 'images-to-pdf'
   | 'watermark'
-  | 'page-numbers';
+  | 'page-numbers'
+  | 'ocr';
 
 export interface ToolboxEntry {
   id: ToolboxToolId;
@@ -102,6 +103,13 @@ export const TOOLBOX_TOOLS: readonly ToolboxEntry[] = [
     category: 'Convert & stamp',
     icon: 'pages',
   },
+  {
+    id: 'ocr',
+    name: 'OCR',
+    description: 'Read a scan, or make it searchable without changing how it looks.',
+    category: 'Convert & stamp',
+    icon: 'ocr',
+  },
 ];
 
 /** Landing tool card → the toolbox tool that performs it, when one exists. */
@@ -112,6 +120,7 @@ export const TOOLBOX_BY_CATALOG_TOOL: Partial<Record<ToolId, ToolboxToolId>> = {
   compress: 'compress',
   convert: 'images-to-pdf',
   'images-watermark': 'watermark',
+  ocr: 'ocr',
 };
 
 /** Footer category → a representative toolbox tool ('Editor' has none). */

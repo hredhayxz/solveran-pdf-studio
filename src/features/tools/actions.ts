@@ -12,6 +12,8 @@ import {
 import { parsePageRanges } from '../../lib/pdf/rangeParser';
 import { compress, encrypt, unlock } from '../../lib/pdf/pdfSecurityService';
 import { imagesToPdf } from '../../lib/convert/imageImportService';
+import { recognizePdf } from '../../lib/ocr/ocrService';
+import { addSearchableTextLayer, countRecognizedWords } from '../../lib/ocr/searchableLayer';
 import { PdfPasswordError, PdfParseError } from '../../lib/pdf/types';
 import type { CompressionLevel, PageNumberOptions, WatermarkOptions } from '../../lib/pdf/types';
 import type { ImageImportOptions, ImageInput } from '../../lib/convert/imageImportService';
@@ -367,5 +369,80 @@ export async function runExtract(
     ];
   } catch (error) {
     throw new Error(messageOf(error, 'Could not extract those pages.'));
+  }
+}
+
+
+/* ------------------------------------------------------------------ */
+/* OCR                                                                 */
+/* ------------------------------------------------------------------ */
+
+export interface OcrToolOptions {
+  /** Tesseract language code (default 'eng'). */
+  language?: string;
+  /** 1-based pages; empty/undefined = every page. */
+  pages?: number[];
+}
+
+function ocrPageList(input: ToolInput, ranges: string): Promise<number[] | undefined> {
+  const trimmed = ranges.trim();
+  if (trimmed.length === 0) return Promise.resolve(undefined);
+  return getDocumentInfo(input.bytes).then((info) => parsePageRanges(trimmed, info.pageCount).pages);
+}
+
+/** Recognize text and return it as a .txt download. */
+export async function runOcrText(
+  input: ToolInput,
+  ranges: string,
+  options: OcrToolOptions = {},
+): Promise<ToolOutput[]> {
+  if (input.bytes.length === 0) throw new PdfParseError('The file is empty');
+  try {
+    const pages = await ocrPageList(input, ranges);
+    const result = await recognizePdf(input.bytes, {
+      ...(options.language ? { language: options.language } : {}),
+      ...(pages ? { pages } : {}),
+    });
+    const bytes = new TextEncoder().encode(result.text);
+    return [
+      {
+        name: `${baseName(input.name)}-ocr.txt`,
+        bytes,
+        mimeType: 'text/plain;charset=utf-8',
+        detail: `${result.pages.length} page${result.pages.length === 1 ? '' : 's'} recognized.`,
+      },
+    ];
+  } catch (error) {
+    throw new Error(messageOf(error, 'Could not run OCR on this PDF.'));
+  }
+}
+
+/**
+ * Recognize text and write it back into the PDF as an invisible layer, so
+ * the scan stays exactly as it was but becomes selectable and searchable.
+ */
+export async function runOcrSearchable(
+  input: ToolInput,
+  ranges: string,
+  options: OcrToolOptions = {},
+): Promise<ToolOutput[]> {
+  if (input.bytes.length === 0) throw new PdfParseError('The file is empty');
+  try {
+    const pages = await ocrPageList(input, ranges);
+    const result = await recognizePdf(input.bytes, {
+      ...(options.language ? { language: options.language } : {}),
+      ...(pages ? { pages } : {}),
+    });
+    const bytes = await addSearchableTextLayer(input.bytes, result.pages);
+    const words = countRecognizedWords(result.pages);
+    return [
+      {
+        name: `${baseName(input.name)}-searchable.pdf`,
+        bytes,
+        detail: `${words} word${words === 1 ? '' : 's'} added as an invisible text layer.`,
+      },
+    ];
+  } catch (error) {
+    throw new Error(messageOf(error, 'Could not build a searchable PDF.'));
   }
 }
