@@ -244,7 +244,7 @@ export function EditorToolbar() {
           on a phone the rail used to stack into four rows and eat ~40% of the
           viewport, leaving almost no canvas. `min-w-0` lets the strip shrink
           below its content so the overflow actually engages. */}
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0">
+      <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 lg:flex-1 lg:pb-0">
       {TOOLS.map((tool) => {
         const active = state.tool === tool.id;
         return (
@@ -329,7 +329,7 @@ export function EditorToolbar() {
           Only the export group carries `lg:ml-auto` so exactly one auto
           margin drives the split — two of them used to wrap Export PDF onto
           a lonely second row. */}
-      <div className="flex items-center gap-1 lg:ml-auto">
+      <div className="flex shrink-0 items-center gap-1 lg:ml-auto">
       <button
         type="button"
         aria-label="Export as images"

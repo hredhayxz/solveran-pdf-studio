@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getDocumentInfo, loadPdfjs, pdfDocumentOptions } from '../../lib/pdf/pdfDocumentService';
 import {
   deriveUnrotatedDims,
@@ -779,15 +779,81 @@ export function CanvasStage() {
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fitToken = state.fitToken;
+  /** Document signature already offered the automatic fit pass. */
+  const autoFittedRef = useRef<string | null>(null);
+  /** Zoom value this stage chose itself; null once the user takes over. */
+  const autoZoomRef = useRef<number | null>(null);
+
+  const stageDims = ((): PageDims | null => {
+    const firstPage = document?.pages[0];
+    return firstPage ? (dimsByPageId[firstPage.id] ?? null) : null;
+  })();
+
+  const fitToWidth = useCallback((): void => {
+    const container = containerRef.current;
+    if (!container || !stageDims || stageDims.width <= 0) return;
+    const available = container.clientWidth - 32; // p-4 padding both sides
+    if (available <= 0) return;
+    setZoom(available / stageDims.width);
+    // Mirror the store's clamp so "is this still our zoom?" stays exact.
+    autoZoomRef.current =
+      Math.min(4, Math.max(0.25, Math.round((available / stageDims.width) * 100) / 100));
+  }, [stageDims, setZoom]);
+
+  /**
+   * Fit-to-width. An explicit "Fit width" click always wins. Failing that, a
+   * document whose first page is wider than the viewport is fitted once when
+   * it opens — on a phone an A4 page at 100% is 595 CSS px against ~358 px of
+   * stage, so the default view used to be a cropped left corner.
+   */
   useEffect(() => {
     if (!fitToken) return;
+    fitToWidth();
+  }, [fitToken, fitToWidth]);
+
+  useEffect(() => {
+    if (!document || !stageDims) return;
+    if (autoFittedRef.current === pagesKey) return;
+    autoFittedRef.current = pagesKey;
     const container = containerRef.current;
-    const firstPage = document?.pages[0];
-    const dims = firstPage ? dimsByPageId[firstPage.id] : undefined;
-    if (!container || !dims) return;
-    const available = container.clientWidth - 32; // p-4 padding both sides
-    if (dims.width > 0 && available > 0) setZoom(available / dims.width);
-  }, [fitToken, dimsByPageId, document, setZoom]);
+    if (!container) return;
+    const available = container.clientWidth - 32;
+    if (available > 0 && stageDims.width > available) fitToWidth();
+  }, [document, stageDims, pagesKey, fitToWidth]);
+
+  /**
+   * Keep an auto-fitted page fitting when the stage changes size (phone
+   * rotation, window resize, split view) — but never fight a zoom the user
+   * set. We only adjust while the current zoom is still the default 100% or
+   * the value we chose ourselves.
+   */
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !document || !stageDims) return;
+    // jsdom has no ResizeObserver; the fit pass still runs on open and on the
+    // explicit button, so a missing observer only costs the resize follow-up.
+    if (typeof ResizeObserver === 'undefined') return;
+    const handleResize = (): void => {
+      const zoomNow = getEditorState().zoom;
+      const mine = autoZoomRef.current;
+      const isAuto = zoomNow === 1 || (mine !== null && zoomNow === mine);
+      if (!isAuto) {
+        autoZoomRef.current = null; // the user has taken over
+        return;
+      }
+      const available = container.clientWidth - 32;
+      if (available <= 0 || stageDims.width <= 0) return;
+      if (stageDims.width > available) {
+        fitToWidth();
+      } else if (mine !== null) {
+        autoZoomRef.current = null;
+        setZoom(1);
+      }
+    };
+    const observer = new ResizeObserver(handleResize);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [document, stageDims, fitToWidth, setZoom]);
 
   if (!document) return null;
 
