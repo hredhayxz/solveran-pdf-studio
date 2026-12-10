@@ -275,6 +275,11 @@ npm run icons:material  # regenerate the icon set from Material Symbols path dat
 
 The browser suite needs Chromium once: `npx playwright install chromium`.
 
+Operator runbook: [`docs/LIVE-TEST-MASTER-PROMPT.md`](docs/LIVE-TEST-MASTER-PROMPT.md)
+(and [`docs/LIVE-TEST-MASTER-PROMPT.pdf`](docs/LIVE-TEST-MASTER-PROMPT.pdf), rebuilt with
+`npm run master-prompt:pdf`) — the live-test loop, the full verification matrix, the known-gap
+backlog, and the rules a fix session must follow.
+
 ### Project layout
 
 ```
