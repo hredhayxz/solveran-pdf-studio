@@ -154,6 +154,55 @@ async function run() {
   check('redo restores pixels', inkRedone > inkUndone, `${inkUndone} → ${inkRedone}`);
 
   /* ---------------------------------------------------------------- */
+  await section('Edit existing page text inline');
+  const badgeCount = async () => {
+    const node = page.locator('[data-testid="thumbnail-badge"]').first();
+    if ((await node.count()) === 0) return 0;
+    return Number((await node.textContent()) ?? 0);
+  };
+  const badgeBefore = await badgeCount();
+  // Click the "Page 1 of 3" heading the fixture draws at the top of page 1
+  // (28 pt at x=60, y=760 in a 595×842 page).
+  await page.getByRole('button', { name: 'Add text', exact: true }).click();
+  await page.mouse.click(box.x + 120, box.y + 70);
+  await sleep(700);
+  const badgeAfterEdit = await badgeCount();
+  check(
+    'clicking existing text adds a whiteout + text pair',
+    badgeAfterEdit === badgeBefore + 2,
+    `badge ${badgeBefore} → ${badgeAfterEdit}`,
+  );
+  const inspectorText = page.getByLabel('Annotation text');
+  check('the clicked run is pre-filled for editing', await inspectorText.isVisible());
+  check(
+    'the run carries the original string',
+    (await inspectorText.inputValue()).includes('Page 1 of 3'),
+    await inspectorText.inputValue(),
+  );
+  await inspectorText.fill('Edited by the studio');
+  await sleep(400);
+  await page.screenshot({ path: join(artifacts, '09-inline-text-edit.png') });
+  // The typed replacement is its own history entry (blurring the inspector
+  // commits it), so the first undo reverts the wording and the second takes
+  // the whiteout+text pair away as one step.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await sleep(500);
+  const badgeAfterFirstUndo = await badgeCount();
+  check(
+    'undo reverts the typed wording before the annotation pair',
+    badgeAfterFirstUndo === badgeAfterEdit,
+    `badge ${badgeAfterEdit} → ${badgeAfterFirstUndo}`,
+  );
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await sleep(500);
+  const badgeAfterUndo = await badgeCount();
+  check(
+    'the next undo removes the whiteout and the text together',
+    badgeAfterUndo === badgeBefore,
+    `badge ${badgeAfterFirstUndo} → ${badgeAfterUndo}`,
+  );
+
+  /* ---------------------------------------------------------------- */
   await section('Export PDF round-trip');
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 30000 }),

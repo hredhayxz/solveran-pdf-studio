@@ -252,6 +252,23 @@ export function addAnnotation(pageId: string, annotation: Annotation): void {
   setState({ selectedAnnotationId: annotation.id });
 }
 
+/**
+ * Add several annotations to one page as a SINGLE undo step. Editing existing
+ * PDF text needs a whiteout plus the replacement text to move together —
+ * undoing half of that pair would leave a blank hole in the page.
+ */
+export function addAnnotations(pageId: string, annotations: Annotation[]): void {
+  if (!state.document || annotations.length === 0) return;
+  pushHistory();
+  const pages = state.document.pages.map((page) =>
+    page.id === pageId
+      ? { ...page, annotations: [...page.annotations, ...annotations] }
+      : page,
+  );
+  state.document.pages = pages;
+  setState({ selectedAnnotationId: annotations[annotations.length - 1]!.id });
+}
+
 export function updateAnnotation(pageId: string, annotationId: string, patch: Partial<Annotation>): void {
   if (!state.document) return;
   pushHistory();

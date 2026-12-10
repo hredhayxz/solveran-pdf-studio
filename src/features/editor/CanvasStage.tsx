@@ -10,6 +10,7 @@ import {
 import type { PageDims } from './coordinates';
 import {
   addAnnotation,
+  addAnnotations,
   getAnnotationsFor,
   getEditorState,
   getSourceBytesFor,
@@ -21,6 +22,8 @@ import {
   useEditor,
 } from './store';
 import { nextAnnotationId, normalizeRotation } from './types';
+import { getPageTextItems, hitTestTextItem } from './pageTextItems';
+import type { PageTextItem } from './pageTextItems';
 import type { Annotation, Point, ToolId } from './types';
 
 /**
@@ -473,6 +476,33 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
     ? `${source.kind}:${source.pageIndex}:${source.docIndex ?? -1}`
     : 'none';
 
+  /**
+   * Text already on the page, resolved once per source page. Pointer-down
+   * with the text tool hit-tests these boxes so clicking real text edits it
+   * instead of dropping an empty box on top.
+   */
+  const [textItems, setTextItems] = useState<PageTextItem[] | null>(null);
+  useEffect(() => {
+    if (!source || source.kind === 'blank') {
+      setTextItems(null);
+      return;
+    }
+    const resolved = getSourceBytesFor(source);
+    if (!resolved) return;
+    let cancelled = false;
+    void getPageTextItems(
+      sourceKey,
+      resolved.bytes,
+      resolved.pageIndex,
+      getSourcePassword() ?? undefined,
+    ).then((items) => {
+      if (!cancelled) setTextItems(items);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sourceKey]);
+
   drawRef.current = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -611,6 +641,38 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
       }
       selectAnnotation(null);
       return;
+    }
+
+    // Editing text that is already on the page: lay a whiteout over the run
+    // and put an editable copy of the same string on top of it. Both land in
+    // one history entry.
+    if (tool === 'text' && textItems && textItems.length > 0) {
+      const hit = hitTestTextItem(textItems, pagePoint);
+      if (hit) {
+        const pad = Math.max(1, hit.fontSize * 0.15);
+        const whiteout: Annotation = {
+          id: nextAnnotationId(),
+          kind: 'whiteout',
+          createdAt: Date.now(),
+          x: hit.x - pad,
+          y: hit.y - pad,
+          width: hit.width + pad * 2,
+          height: hit.height + pad * 2,
+        } as Annotation;
+        const editable: Annotation = {
+          id: nextAnnotationId(),
+          kind: 'text',
+          createdAt: Date.now(),
+          x: hit.x,
+          y: hit.y,
+          width: hit.width,
+          height: hit.height,
+          text: hit.text,
+          style: { fontSize: hit.fontSize },
+        } as Annotation;
+        addAnnotations(pageId, [whiteout, editable]);
+        return;
+      }
     }
 
     if (CLICK_TOOLS.has(tool)) {
