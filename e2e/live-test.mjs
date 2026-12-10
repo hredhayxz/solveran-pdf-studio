@@ -25,6 +25,8 @@ const BASE = process.argv[2] ?? 'http://localhost:4321';
 
 const results = [];
 let consoleErrors = [];
+/** Every console line, so credential leaks can be asserted against. */
+const consoleLog = [];
 
 function check(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -81,7 +83,9 @@ async function run() {
 
   const pageErrors = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error') consoleErrors.push(msg.text());
+    const text = msg.text();
+    consoleLog.push(text);
+    if (msg.type() === 'error') consoleErrors.push(text);
   });
   page.on('pageerror', (err) => pageErrors.push(String(err)));
 
@@ -393,6 +397,11 @@ async function run() {
   check('unlocked file opens without a password', unlockedDoc !== null);
   check('unlocked file keeps all 3 pages', unlockedDoc?.getPageCount() === 3, `got ${unlockedDoc?.getPageCount()}`);
   check('unlocked download is renamed', unlockDownload.suggestedFilename().includes('unlocked'), unlockDownload.suggestedFilename());
+  check(
+    'the open password never reaches the console',
+    !consoleLog.some((line) => line.includes('open-sesame') || line.includes('wrong-password')),
+    consoleLog.filter((line) => /password/i.test(line)).join(' | ') || 'no password-ish output',
+  );
   await page.screenshot({ path: join(artifacts, '50-toolbox-unlock.png'), fullPage: true });
 
   /* ---------------------------------------------------------------- */

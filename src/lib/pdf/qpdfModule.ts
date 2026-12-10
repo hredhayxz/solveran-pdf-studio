@@ -94,17 +94,34 @@ async function importQpdfInit(): Promise<(opts: Record<string, unknown>) => Prom
   const scope: { exports: Record<string, unknown> } = { exports: {} };
   // `module`/`define` are bound to undefined so the glue takes its
   // `exports["Module"] = Module` branch instead of a CommonJS/AMD path.
+  //
+  // `console` is shadowed with a mute object for a security reason: the glue
+  // binds `console.log` at module-evaluation time and writes qpdf's tty
+  // output through it, which includes `User password = <the real password>`
+  // from `--show-encryption`. Its `print`/`printErr` options are dead code,
+  // so this is the only place the leak can be stopped. Nothing here parses
+  // qpdf's stdout/stderr — exit codes are authoritative.
   const evaluate = new Function(
     'exports',
     'module',
     'define',
+    'console',
     `${source}\n;return exports.Module;`,
   ) as (
     exports: Record<string, unknown>,
     module: undefined,
     define: undefined,
+    console: Record<string, () => void>,
   ) => unknown;
-  const factory = evaluate(scope.exports, undefined, undefined);
+  const mute = {
+    log: () => undefined,
+    info: () => undefined,
+    warn: () => undefined,
+    error: () => undefined,
+    debug: () => undefined,
+    trace: () => undefined,
+  };
+  const factory = evaluate(scope.exports, undefined, undefined, mute);
   if (typeof factory !== 'function') {
     throw new Error('qpdf WASM glue did not expose a module factory');
   }
