@@ -105,6 +105,23 @@ async function run() {
   await section('Landing page');
   await page.goto(BASE, { waitUntil: 'networkidle' });
   check('landing renders hero', await page.locator('[data-testid="dropzone"]').first().isVisible());
+  // Tailwind's preflight makes `svg` block-level, so the drop zone's upload
+  // glyph is not centred by `text-center` unless it carries `mx-auto`.
+  const iconCentre = await page.evaluate(() => {
+    const zone = document.querySelector('[data-testid="dropzone"]');
+    const icon = zone?.querySelector('svg');
+    if (!zone || !icon) return null;
+    const z = zone.getBoundingClientRect();
+    const i = icon.getBoundingClientRect();
+    return { zone: z.x + z.width / 2, icon: i.x + i.width / 2 };
+  });
+  check(
+    'dropzone icon is centred in the drop zone',
+    iconCentre !== null && Math.abs(iconCentre.zone - iconCentre.icon) <= 1,
+    iconCentre
+      ? `zone ${Math.round(iconCentre.zone)} vs icon ${Math.round(iconCentre.icon)}`
+      : 'icon not found',
+  );
   check('no console errors on landing', consoleErrors.length === 0, consoleErrors.join(' | '));
   await page.screenshot({ path: join(artifacts, '01-landing.png'), fullPage: true });
 

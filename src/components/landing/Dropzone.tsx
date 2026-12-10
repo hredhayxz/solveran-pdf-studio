@@ -115,7 +115,7 @@ export function Dropzone({ className = '' }: { className?: string }) {
       >
         {file ? (
           <>
-            <Icon name="check" size={28} />
+            <Icon name="check" size={28} className="mx-auto" />
             <p
               data-testid="dropzone-filename"
               className="mt-3 break-words text-base font-medium text-on-surface"
@@ -129,7 +129,7 @@ export function Dropzone({ className = '' }: { className?: string }) {
           </>
         ) : (
           <>
-            <Icon name="upload" size={32} />
+            <Icon name="upload" size={32} className="mx-auto" />
             <p className="mt-3 text-base font-medium text-on-surface">Drag &amp; drop your PDF here</p>
             <p className="mt-1 text-sm text-on-surface-variant">
               or browse your device — files never leave it
