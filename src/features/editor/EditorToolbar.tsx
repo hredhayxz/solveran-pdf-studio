@@ -368,7 +368,7 @@ export function EditorToolbar() {
           aria-label={`Form fields (${formFieldCount})`}
           title="Fill the form fields this PDF already has"
           onClick={() => setFormsOpen(true)}
-          className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
+          className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-2.5 text-sm font-medium text-on-surface-variant sm:px-4"
         >
           <Icon name="tool-form-text" size={18} /> Forms
           <span className="rounded-full bg-primary-container px-1.5 text-[11px] font-semibold text-on-primary-container">
@@ -381,7 +381,7 @@ export function EditorToolbar() {
         aria-label="Export as images"
         title="Export pages as PNG images (ZIP)"
         onClick={() => void exportImagesAction()}
-        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
+        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-2.5 text-sm font-medium text-on-surface-variant sm:px-4"
       >
         <Icon name="photo-library" size={18} /> Images
       </button>
@@ -390,7 +390,7 @@ export function EditorToolbar() {
         aria-label="OCR current page"
         title="Make this PDF searchable — downloads a PDF with an invisible text layer"
         onClick={() => void ocrPageAction()}
-        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant"
+        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-2.5 text-sm font-medium text-on-surface-variant sm:px-4"
       >
         <Icon name="ocr" size={18} /> OCR
       </button>
@@ -400,7 +400,7 @@ export function EditorToolbar() {
         aria-label="Export PDF"
         title="Export PDF (Ctrl+S)"
         onClick={() => void exportActiveDocument()}
-        className="m3-state flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-on-primary lg:flex-none"
+        className="m3-state flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-2.5 text-sm font-medium text-on-primary sm:px-4 lg:flex-none"
       >
         <Icon name="download" size={18} />
         Export PDF
