@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, degrees, rgb, PDFName, PDFString } from 'pdf-lib';
-import { getDocumentInfo } from '../../lib/pdf/pdfDocumentService';
+import { getDocumentInfo, loadPdfjs, pdfDocumentOptions } from '../../lib/pdf/pdfDocumentService';
 import { sanitizeWinAnsi } from '../../lib/pdf/pdfPageOpsService';
 import { isEncrypted, unlock } from '../../lib/pdf/pdfSecurityService';
 import { getSourceBytesFor, getEditorState, getSourcePassword } from './store';
@@ -44,16 +44,13 @@ async function rasterizePageWithRedactions(
   annotations: Annotation[],
   pageDims: { width: number; height: number },
 ): Promise<string> {
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs').then(
-    (m) => m,
-    () => import('pdfjs-dist'),
-  );
+  const pdfjs = await loadPdfjs();
   const scale = 2;
   const swap = rotation === 90 || rotation === 270;
   const canvasWidth = Math.ceil((swap ? pageDims.height : pageDims.width) * scale);
   const canvasHeight = Math.ceil((swap ? pageDims.width : pageDims.height) * scale);
 
-  const task = pdfjs.getDocument({ data: source.bytes.slice() });
+  const task = pdfjs.getDocument(pdfDocumentOptions(source.bytes, getSourcePassword() ?? undefined));
   const doc = await task.promise;
   try {
     const pdfPage = await doc.getPage(source.pageIndex + 1);
