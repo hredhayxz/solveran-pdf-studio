@@ -131,7 +131,7 @@ export const TOOLS: Tool[] = [
     id: 'ocr',
     name: 'Client-Side OCR',
     description:
-      'Recognize text inside scanned pages with tesseract.js in a Web Worker — export TXT or a searchable layer. Fully offline.',
+      'Recognize text inside scanned pages with tesseract.js in a Web Worker — download a searchable PDF with an invisible text layer. Fully offline.',
     category: 'Convert & Extract',
     icon: 'ocr',
   },

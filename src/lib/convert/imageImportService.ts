@@ -169,8 +169,10 @@ export async function imagesToPdf(
         : { width: Math.min(base.width, base.height), height: Math.max(base.width, base.height) };
 
     const page = doc.addPage([pageSize.width, pageSize.height]);
-    const innerWidth = pageSize.width - margin * 2;
-    const innerHeight = pageSize.height - margin * 2;
+    const maxMargin = Math.max(0, (Math.min(pageSize.width, pageSize.height) - 36) / 2);
+    const effectiveMargin = Math.min(margin, maxMargin);
+    const innerWidth = Math.max(1, pageSize.width - effectiveMargin * 2);
+    const innerHeight = Math.max(1, pageSize.height - effectiveMargin * 2);
     const scale = Math.min(innerWidth / image.width, innerHeight / image.height);
     const drawWidth = image.width * scale;
     const drawHeight = image.height * scale;

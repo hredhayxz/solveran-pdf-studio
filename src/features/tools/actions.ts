@@ -11,7 +11,9 @@ import {
 } from '../../lib/pdf/pdfPageOpsService';
 import { parsePageRanges } from '../../lib/pdf/rangeParser';
 import { compress, encrypt, unlock } from '../../lib/pdf/pdfSecurityService';
-import { imagesToPdf } from '../../lib/convert/imageImportService';
+import { convertWebpToPng, imagesToPdf, sniffImageFormat } from '../../lib/convert/imageImportService';
+import { exportPagesAsImages } from '../../lib/convert/imageExportService';
+import type { ImageFormat } from '../../lib/convert/imageExportService';
 import { recognizePdf } from '../../lib/ocr/ocrService';
 import { addSearchableTextLayer, countRecognizedWords } from '../../lib/ocr/searchableLayer';
 import { PdfPasswordError, PdfParseError } from '../../lib/pdf/types';
@@ -223,21 +225,20 @@ export async function runSplit(
 
   try {
     if (mode.kind === 'ranges') {
-      const info = await getDocumentInfo(bytes).catch(() => null);
-      const pageCount = info?.pageCount ?? 0;
-      const parsed = parsePageRanges(mode.ranges, pageCount);
+      const info = await getDocumentInfo(bytes);
+      const parsed = parsePageRanges(mode.ranges, info.pageCount);
       const result = await splitByRanges(bytes, parsed.groups, stem);
-      return await packageFiles(result.files);
+      return await packageFiles(result.files, stem);
     }
     if (mode.kind === 'every') {
       if (!Number.isInteger(mode.every) || mode.every < 1) {
         throw new Error('Pages per file must be a whole number of at least 1.');
       }
       const result = await splitEveryN(bytes, mode.every, stem);
-      return await packageFiles(result.files);
+      return await packageFiles(result.files, stem);
     }
     const result = await splitOddEven(bytes, stem);
-    return await packageFiles(result.files);
+    return await packageFiles(result.files, stem);
   } catch (error) {
     throw new Error(messageOf(error, 'Could not split this PDF.'));
   }
@@ -246,6 +247,7 @@ export async function runSplit(
 /** One PDF downloads directly; several are zipped so nothing is lost. */
 async function packageFiles(
   files: Array<{ name: string; bytes: Uint8Array; pages: number[] }>,
+  stem: string,
 ): Promise<ToolOutput[]> {
   if (files.length === 0) throw new PdfParseError('This PDF has no pages to split');
   const single = files[0]!;
@@ -261,7 +263,7 @@ async function packageFiles(
   const zip = await zipFiles(files.map((file) => ({ name: file.name, bytes: file.bytes })));
   return [
     {
-      name: `${baseName(single.name)}-split.zip`,
+      name: `${stem}-split.zip`,
       bytes: zip,
       mimeType: 'application/zip',
       detail: `${files.length} files: ${files.map((file) => file.pages.join('+')).join(', ')}.`,
@@ -295,6 +297,51 @@ export async function runImagesToPdf(
 }
 
 /* ------------------------------------------------------------------ */
+/* PDF → Images                                                        */
+/* ------------------------------------------------------------------ */
+
+export interface PdfToImagesOptions {
+  format?: ImageFormat;
+  scale?: number;
+  ranges?: string;
+  password?: string;
+}
+
+export async function runPdfToImages(
+  input: ToolInput,
+  options: PdfToImagesOptions = {},
+): Promise<ToolOutput[]> {
+  if (input.bytes.length === 0) throw new PdfParseError('The file is empty');
+  try {
+    const info = await getDocumentInfo(
+      input.bytes,
+      ...(options.password ? [options.password] : []),
+    );
+    const trimmed = (options.ranges ?? '').trim();
+    const pages =
+      trimmed.length > 0 ? parsePageRanges(trimmed, info.pageCount).pages : undefined;
+    const format = options.format ?? 'png';
+    const scale = options.scale ?? 2;
+    const result = await exportPagesAsImages(input.bytes, {
+      format,
+      scale,
+      ...(pages ? { pages } : {}),
+      ...(options.password ? { password: options.password } : {}),
+    });
+    return [
+      {
+        name: `${baseName(input.name)}-images.zip`,
+        bytes: result.zip,
+        mimeType: 'application/zip',
+        detail: `${result.count} ${format.toUpperCase()} image${result.count === 1 ? '' : 's'} at ${scale * 72} DPI.`,
+      },
+    ];
+  } catch (error) {
+    throw new Error(messageOf(error, 'Could not export images from this PDF.'));
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Watermark + page numbers                                            */
 /* ------------------------------------------------------------------ */
 
@@ -314,7 +361,17 @@ export async function runWatermark(
   const label = options.image ? 'Image watermark' : `“${options.text.trim()}”`;
   const scope = options.allPages === false ? 'the first page only' : 'every page';
   try {
-    const bytes = await addWatermark(input.bytes, options);
+    let resolvedOptions: WatermarkInput = options;
+    if (options.image && sniffImageFormat(options.image.bytes) === 'webp') {
+      resolvedOptions = {
+        ...options,
+        image: {
+          ...options.image,
+          bytes: await convertWebpToPng(options.image.bytes),
+        },
+      };
+    }
+    const bytes = await addWatermark(input.bytes, resolvedOptions);
     return [
       {
         name: pdfName(input, 'watermarked'),
@@ -353,17 +410,18 @@ export async function runPageNumbers(
 export async function runExtract(
   input: ToolInput,
   ranges: string,
+  password?: string,
 ): Promise<ToolOutput[]> {
   if (input.bytes.length === 0) throw new PdfParseError('The file is empty');
   try {
-    const info = await getDocumentInfo(input.bytes).catch(() => null);
-    const pageCount = info?.pageCount ?? 0;
-    const parsed = parsePageRanges(ranges, pageCount);
-    const bytes = await extractPages(input.bytes, parsed.pages);
+    const bytes = password ? await unlock(input.bytes, password) : input.bytes;
+    const info = await getDocumentInfo(bytes);
+    const parsed = parsePageRanges(ranges, info.pageCount);
+    const extracted = await extractPages(bytes, parsed.pages);
     return [
       {
         name: pdfName(input, `p${parsed.pages.slice(0, 6).join('-')}`),
-        bytes,
+        bytes: extracted,
         detail: `${parsed.pages.length} page${parsed.pages.length === 1 ? '' : 's'} extracted in the order you typed.`,
       },
     ];

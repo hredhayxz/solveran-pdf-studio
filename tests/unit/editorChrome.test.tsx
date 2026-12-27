@@ -280,6 +280,24 @@ describe('InspectorPanel', () => {
     expect(getEditorState().selectedAnnotationId).toBeNull();
     expect(screen.getByTestId('inspector-empty')).toBeInTheDocument();
   });
+
+  it('exposes typography and color controls for text annotations and records undo history', BOOT_TIMEOUT, async () => {
+    const pageId = await loadFixture(1);
+    const onClose = vi.fn();
+    render(<InspectorPanel onClose={onClose} />);
+    act(() => {
+      addAnnotation(pageId, makeAnnotationForTests({ kind: 'text', text: 'Styled text' }));
+    });
+
+    fireEvent.change(screen.getByLabelText('Font family'), { target: { value: 'courier' } });
+    expect(pageAnnotations()[0]?.style?.fontFamily).toBe('courier');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Color: Red' }));
+    expect(pageAnnotations()[0]?.style?.color).toBe('#B3261E');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close inspector' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('SignatureDialog', () => {

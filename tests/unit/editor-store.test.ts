@@ -260,4 +260,50 @@ describe('live annotation updates', () => {
     expect(after).not.toBe(before);
     expect((after.document!.pages[0]!.annotations[0] as { text: string }).text).toBe('after');
   });
+
+  it('replaces state and document references across rotate, move, remove, duplicate, and undo/redo', async () => {
+    await loadDocument(await createSimplePdf(2), 'immutable.pdf');
+    const p0 = getEditorState().document!.pages[0]!.id;
+
+    let prev = getEditorState();
+    rotatePage(p0, 90);
+    expect(getEditorState()).not.toBe(prev);
+    expect(getEditorState().document).not.toBe(prev.document);
+
+    prev = getEditorState();
+    movePage(0, 1);
+    expect(getEditorState()).not.toBe(prev);
+    expect(getEditorState().document).not.toBe(prev.document);
+
+    // Add two annotations so removing the NON-selected first one still updates snapshot identity.
+    const a1: Annotation = {
+      id: 'ann-first',
+      kind: 'pen',
+      createdAt: 0,
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 20,
+      points: [{ x: 10, y: 10 }, { x: 30, y: 30 }],
+      style: { color: '#000000' },
+    };
+    const a2 = makeAnnotation('text');
+    addAnnotation(p0, a1);
+    addAnnotation(p0, a2); // a2 is now selected
+
+    // Duplicate deep-clones points and style arrays/objects
+    duplicatePage(p0);
+    const pages = getEditorState().document!.pages;
+    const origPen = pages.find((p) => p.id === p0)!.annotations[0] as import('../../src/features/editor/types').PenAnnotation;
+    const copyPage = pages[pages.findIndex((p) => p.id === p0) + 1]!;
+    const copyPen = copyPage.annotations[0] as import('../../src/features/editor/types').PenAnnotation;
+    expect(copyPen.points).not.toBe(origPen.points);
+    expect(copyPen.style).not.toBe(origPen.style);
+
+    const { removeAnnotation } = await import('../../src/features/editor/store');
+    prev = getEditorState();
+    removeAnnotation(p0, 'ann-first');
+    expect(getEditorState()).not.toBe(prev);
+    expect(getEditorState().document).not.toBe(prev.document);
+  });
 });

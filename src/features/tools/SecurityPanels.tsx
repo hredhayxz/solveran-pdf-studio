@@ -15,8 +15,13 @@ const PDF_ACCEPT = 'application/pdf,.pdf';
 export function UnlockPanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [password, setPassword] = useState('');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -30,7 +35,7 @@ export function UnlockPanel() {
     >
       <FilePicker
         files={files}
-        onFiles={setFiles}
+        onFiles={handleFiles}
         accept={PDF_ACCEPT}
         label="Choose the locked PDF"
       />
@@ -59,9 +64,14 @@ export function ProtectPanel() {
   const [printing, setPrinting] = useState(true);
   const [copying, setCopying] = useState(true);
   const [modifying, setModifying] = useState(true);
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
   const hasPassword = userPassword.length > 0 || ownerPassword.length > 0;
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -81,7 +91,7 @@ export function ProtectPanel() {
         );
       }}
     >
-      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a PDF to protect" />
+      <FilePicker files={files} onFiles={handleFiles} accept={PDF_ACCEPT} label="Choose a PDF to protect" />
       <ToolInput
         label="Open password"
         type="password"

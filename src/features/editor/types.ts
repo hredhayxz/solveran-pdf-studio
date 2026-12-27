@@ -78,6 +78,9 @@ export interface PenAnnotation extends BaseAnnotation {
 
 export interface ShapeAnnotation extends BaseAnnotation {
   kind: 'rect' | 'ellipse' | 'line' | 'arrow';
+  /** Exact endpoints in page space for directional shapes (line / arrow). */
+  start?: Point;
+  end?: Point;
 }
 
 export interface TextAnnotation extends BaseAnnotation {

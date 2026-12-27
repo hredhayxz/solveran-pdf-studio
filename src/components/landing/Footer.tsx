@@ -2,6 +2,7 @@ import { TOOL_CATEGORIES } from '../../lib/tools';
 import { Logo } from '../Logo';
 import { setThemePreference, useTheme } from '../../lib/theme';
 import { TOOLBOX_BY_CATEGORY, requestToolbox } from '../../features/tools/catalog';
+import type { ToolboxToolId } from '../../features/tools/catalog';
 import type { ThemePreference } from '../../lib/theme';
 
 /**
@@ -19,7 +20,7 @@ const SHORTCUTS: ReadonlyArray<[string, string]> = [
   ['Ctrl/⌘ + S', 'Download'],
 ];
 
-export function Footer({ onOpenToolbox }: { onOpenToolbox?: () => void }) {
+export function Footer({ onOpenToolbox }: { onOpenToolbox?: (tool?: ToolboxToolId) => void }) {
   const { preference } = useTheme();
 
   return (
@@ -51,7 +52,7 @@ export function Footer({ onOpenToolbox }: { onOpenToolbox?: () => void }) {
                       onClick={(event) => {
                         if (!toolboxId) return; // 'Editor' has no toolbox screen.
                         event.preventDefault();
-                        if (onOpenToolbox) onOpenToolbox();
+                        if (onOpenToolbox) onOpenToolbox(toolboxId);
                         else requestToolbox(toolboxId);
                       }}
                       className="m3-state inline-flex min-h-11 items-center rounded-sm text-sm text-on-surface-variant hover:text-on-surface"

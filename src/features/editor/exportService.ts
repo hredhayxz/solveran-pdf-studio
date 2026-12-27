@@ -2,6 +2,7 @@ import { PDFDocument, StandardFonts, degrees, rgb, PDFName, PDFString } from 'pd
 import { getDocumentInfo, loadPdfjs, pdfDocumentOptions } from '../../lib/pdf/pdfDocumentService';
 import { sanitizeWinAnsi } from '../../lib/pdf/pdfPageOpsService';
 import { isEncrypted, unlock } from '../../lib/pdf/pdfSecurityService';
+import { convertWebpToPng, sniffImageFormat } from '../../lib/convert/imageImportService';
 import { getSourceBytesFor, getEditorState, getSourcePassword } from './store';
 import { deriveUnrotatedDims, pageToScreen, rectToCanvasBox } from './coordinates';
 import { nextAnnotationId } from './types';
@@ -83,11 +84,43 @@ async function rasterizePageWithRedactions(
   }
 }
 
-async function dataUrlToPng(pdf: PDFDocument, dataUrl: string) {
-  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+async function embedDataUrlImage(pdf: PDFDocument, dataUrl: string) {
+  const comma = dataUrl.indexOf(',');
+  const base64 = comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl;
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+  const format = sniffImageFormat(bytes);
+  if (format === 'jpeg') return pdf.embedJpg(bytes);
+  if (format === 'webp') return pdf.embedPng(await convertWebpToPng(bytes));
+  if (format === 'png') return pdf.embedPng(bytes);
+
+  if (typeof document !== 'undefined' && typeof Image === 'function') {
+    const pngDataUrl = await new Promise<string>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, img.naturalWidth);
+        canvas.height = Math.max(1, img.naturalHeight);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas 2D context unavailable'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.onerror = () => reject(new Error('Could not decode image'));
+      img.src = dataUrl;
+    });
+    const pngBase64 = pngDataUrl.slice(pngDataUrl.indexOf(',') + 1);
+    const pngBin = atob(pngBase64);
+    const pngBytes = new Uint8Array(pngBin.length);
+    for (let i = 0; i < pngBin.length; i++) pngBytes[i] = pngBin.charCodeAt(i);
+    return pdf.embedPng(pngBytes);
+  }
+
   return pdf.embedPng(bytes);
 }
 
@@ -160,24 +193,27 @@ function drawAnnotation(
     case 'line':
     case 'arrow': {
       const c = hexToRgb(style.color);
+      const startPt = annotation.start ?? { x: annotation.x, y: annotation.y + annotation.height };
+      const endPt = annotation.end ?? { x: annotation.x + annotation.width, y: annotation.y };
       page.drawLine({
-        start: { x: annotation.x, y: annotation.y + annotation.height },
-        end: { x: annotation.x + annotation.width, y: annotation.y },
+        start: startPt,
+        end: endPt,
         thickness: strokeWidth,
         color: rgb(c.r, c.g, c.b),
         opacity,
       });
-      if (annotation.kind === 'arrow' && annotation.width !== 0) {
-        // Arrowhead at the end point, oriented along the line direction.
-        const angle = Math.atan2(-annotation.height, annotation.width);
+      const dx = endPt.x - startPt.x;
+      const dy = endPt.y - startPt.y;
+      if (annotation.kind === 'arrow' && Math.hypot(dx, dy) > 0) {
+        // Arrowhead at the end point, oriented along the exact drag direction.
+        const angle = Math.atan2(dy, dx);
         const head = 10;
-        const tip = { x: annotation.x + annotation.width, y: annotation.y };
         for (const spread of [Math.PI * 0.85, -Math.PI * 0.85]) {
           page.drawLine({
-            start: tip,
+            start: endPt,
             end: {
-              x: tip.x + Math.cos(angle + spread) * head,
-              y: tip.y + Math.sin(angle + spread) * head,
+              x: endPt.x + Math.cos(angle + spread) * head,
+              y: endPt.y + Math.sin(angle + spread) * head,
             },
             thickness: strokeWidth,
             color: rgb(c.r, c.g, c.b),
@@ -400,7 +436,7 @@ export async function exportPdf(): Promise<ExportResult> {
         editorPage.annotations,
         dims,
       );
-      const png = await dataUrlToPng(out, dataUrl);
+      const png = await embedDataUrlImage(out, dataUrl);
       const swap = editorPage.rotation === 90 || editorPage.rotation === 270;
       const page = out.addPage([swap ? dims.height : dims.width, swap ? dims.width : dims.height]);
       page.drawImage(png, { x: 0, y: 0, width: page.getWidth(), height: page.getHeight() });
@@ -613,7 +649,7 @@ async function embedPageImages(
   for (const annotation of editorPage.annotations) {
     if (annotation.kind === 'signature' || annotation.kind === 'image') {
       try {
-        images.set(annotation.id, await dataUrlToPng(pdf, annotation.dataUrl));
+        images.set(annotation.id, await embedDataUrlImage(pdf, annotation.dataUrl));
       } catch {
         // Unreadable image data: skip rather than fail the whole export.
       }
@@ -744,17 +780,16 @@ async function paintAnnotationsOnCanvas(
         break;
       }
       case 'rect': {
-        const a = toScreen({ x: annotation.x, y: annotation.y });
-        const b = toScreen({ x: annotation.x + annotation.width, y: annotation.y + annotation.height });
+        const box = rectToCanvasBox(annotation, dims, rotation, scale);
         ctx.strokeStyle = hex('#000000');
         ctx.lineWidth = (style.strokeWidth ?? 2) * scale;
-        ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+        ctx.strokeRect(box.x, box.y, box.width, box.height);
         break;
       }
       case 'whiteout': {
-        const a = toScreen({ x: annotation.x, y: annotation.y + annotation.height });
+        const box = rectToCanvasBox(annotation, dims, rotation, scale);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(a.x, a.y, annotation.width * scale, annotation.height * scale);
+        ctx.fillRect(box.x, box.y, box.width, box.height);
         break;
       }
       case 'text':
@@ -773,14 +808,14 @@ async function paintAnnotationsOnCanvas(
       }
       case 'stamp': {
         const size = (style.fontSize ?? 22) * scale;
-        const a = toScreen({ x: annotation.x, y: annotation.y + annotation.height });
+        const box = rectToCanvasBox(annotation, dims, rotation, scale);
         ctx.strokeStyle = hex('#b3261e');
         ctx.lineWidth = 2 * scale;
-        ctx.strokeRect(a.x, a.y, annotation.width * scale, annotation.height * scale);
+        ctx.strokeRect(box.x, box.y, box.width, box.height);
         ctx.fillStyle = hex('#b3261e');
         ctx.font = `${size}px Helvetica, Arial, sans-serif`;
         ctx.textBaseline = 'middle';
-        ctx.fillText(sanitizeWinAnsi(annotation.text), a.x + 8 * scale, a.y + (annotation.height * scale) / 2);
+        ctx.fillText(sanitizeWinAnsi(annotation.text), box.x + 8 * scale, box.y + box.height / 2);
         break;
       }
       case 'signature':
@@ -796,8 +831,8 @@ async function paintAnnotationsOnCanvas(
           if (image) imageCache.set(annotation.dataUrl, image);
         }
         if (image) {
-          const a = toScreen({ x: annotation.x, y: annotation.y + annotation.height });
-          ctx.drawImage(image, a.x, a.y, annotation.width * scale, annotation.height * scale);
+          const box = rectToCanvasBox(annotation, dims, rotation, scale);
+          ctx.drawImage(image, box.x, box.y, box.width, box.height);
         }
         break;
       }
@@ -818,34 +853,44 @@ async function paintAnnotationsOnCanvas(
         break;
       case 'ellipse':
       case 'arrow':
-      case 'line':
-        // Vector shapes on rasterized pages are approximated by their
-        // canvas equivalents for completeness.
-        {
-          const topLeft = toScreen({ x: annotation.x, y: annotation.y + annotation.height });
-          const bottomRight = toScreen({ x: annotation.x + annotation.width, y: annotation.y });
-          ctx.strokeStyle = hex('#000000');
-          ctx.lineWidth = (style.strokeWidth ?? 2) * scale;
-          if (annotation.kind === 'ellipse') {
-            ctx.beginPath();
-            ctx.ellipse(
-              (topLeft.x + bottomRight.x) / 2,
-              (topLeft.y + bottomRight.y) / 2,
-              Math.abs(bottomRight.x - topLeft.x) / 2,
-              Math.abs(bottomRight.y - topLeft.y) / 2,
-              0,
-              0,
-              Math.PI * 2,
-            );
-            ctx.stroke();
-          } else {
-            ctx.beginPath();
-            ctx.moveTo(topLeft.x, topLeft.y);
-            ctx.lineTo(bottomRight.x, bottomRight.y);
-            ctx.stroke();
+      case 'line': {
+        ctx.strokeStyle = hex('#000000');
+        ctx.lineWidth = (style.strokeWidth ?? 2) * scale;
+        if (annotation.kind === 'ellipse') {
+          const box = rectToCanvasBox(annotation, dims, rotation, scale);
+          ctx.beginPath();
+          ctx.ellipse(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+            Math.max(box.width / 2, 0.5),
+            Math.max(box.height / 2, 0.5),
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+        } else {
+          const startPt = annotation.start ?? { x: annotation.x, y: annotation.y + annotation.height };
+          const endPt = annotation.end ?? { x: annotation.x + annotation.width, y: annotation.y };
+          const start = toScreen(startPt);
+          const end = toScreen(endPt);
+          ctx.beginPath();
+          ctx.moveTo(start.x, start.y);
+          ctx.lineTo(end.x, end.y);
+          ctx.stroke();
+          if (annotation.kind === 'arrow' && Math.hypot(end.x - start.x, end.y - start.y) > 0) {
+            const angle = Math.atan2(end.y - start.y, end.x - start.x);
+            const head = 10 * scale;
+            for (const spread of [Math.PI * 0.85, -Math.PI * 0.85]) {
+              ctx.beginPath();
+              ctx.moveTo(end.x, end.y);
+              ctx.lineTo(end.x + Math.cos(angle + spread) * head, end.y + Math.sin(angle + spread) * head);
+              ctx.stroke();
+            }
           }
         }
         break;
+      }
     }
     ctx.globalAlpha = 1;
   }

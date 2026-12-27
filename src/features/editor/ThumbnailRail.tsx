@@ -170,23 +170,23 @@ export function ThumbnailRail({ onClose }: { onClose?: () => void }) {
   return (
     <aside
       aria-label="Page thumbnails"
-      className="flex h-full w-full shrink-0 flex-col gap-2 overflow-y-auto bg-surface-container-low p-2 lg:w-64 lg:border-r lg:border-outline-variant"
+      className="flex h-full w-full shrink-0 flex-col gap-2 bg-surface-container-low p-2 lg:w-64 lg:border-r lg:border-outline-variant"
     >
       {onClose && (
-        <div className="flex items-center justify-between px-1">
+        <div className="flex shrink-0 items-center justify-between px-1">
           <h2 className="text-sm font-medium text-on-surface">Pages</h2>
           <button
             type="button"
             aria-label="Close page panel"
             onClick={onClose}
-            className="m3-state flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-on-surface-variant"
+            className="m3-state flex min-h-10 items-center rounded-full px-3 text-sm font-medium text-on-surface-variant"
           >
             Close
           </button>
         </div>
       )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5">
         {pages.map((page, index) => {
           const pageNumber = index + 1;
           const isSelected = page.id === selectedPageId;
@@ -291,7 +291,7 @@ export function ThumbnailRail({ onClose }: { onClose?: () => void }) {
         })}
       </ul>
 
-      <div className="mt-auto flex flex-col gap-1 pt-1">
+      <div className="flex shrink-0 flex-col gap-1.5 border-t border-outline-variant pt-2">
         <button
           type="button"
           onClick={() => insertBlankPage(selectedPageId ?? null)}

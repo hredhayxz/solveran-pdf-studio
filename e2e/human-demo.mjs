@@ -57,6 +57,15 @@ const click = async (role, name) => {
   await target.click();
 };
 
+const clickToolboxTab = async (name) => {
+  const target = page
+    .getByRole('navigation', { name: 'Toolbox tools' })
+    .getByRole('button', { name, exact: true });
+  await target.hover();
+  await sleep(150);
+  await target.click();
+};
+
 /** Move the mouse to a fraction of the canvas and click. */
 async function canvasClick(fx, fy, canvasIndex = 0) {
   const canvas = page.locator('[data-testid="page-canvas"]').nth(canvasIndex);
@@ -210,7 +219,7 @@ await step('open the toolbox and unlock a locked PDF', async () => {
 });
 
 await step('switch to merge and combine two files', async () => {
-  await click('button', 'Merge PDFs');
+  await clickToolboxTab('Merge PDFs');
   await page.setInputFiles('[data-testid="tool-file-input"]', [
     join(here, 'fixtures', 'simple-3.pdf'),
     join(here, 'fixtures', 'simple-1.pdf'),
@@ -222,7 +231,7 @@ await step('switch to merge and combine two files', async () => {
 });
 
 await step('split a document into ranges', async () => {
-  await click('button', 'Split PDF');
+  await clickToolboxTab('Split PDF');
   await page.setInputFiles('[data-testid="tool-file-input"]', join(here, 'fixtures', 'simple-3.pdf'));
   await page.waitForSelector('[data-testid="tool-file-list"]');
   await page.fill('[data-testid="split-ranges"]', '1-2, 3');
@@ -232,7 +241,7 @@ await step('split a document into ranges', async () => {
 });
 
 await step('compress a document', async () => {
-  await click('button', 'Compress PDF');
+  await clickToolboxTab('Compress PDF');
   await page.setInputFiles('[data-testid="tool-file-input"]', join(here, 'fixtures', 'simple-3.pdf'));
   await page.waitForSelector('[data-testid="tool-file-list"]');
   await page.click('[data-testid="compress-run"]');
@@ -241,7 +250,7 @@ await step('compress a document', async () => {
 });
 
 await step('build a PDF from an image', async () => {
-  await click('button', 'Images → PDF');
+  await clickToolboxTab('Images → PDF');
   await page.setInputFiles('[data-testid="tool-file-input"]', join(here, 'fixtures', 'tiny.png'));
   await page.waitForSelector('[data-testid="tool-file-list"]');
   await page.click('[data-testid="images-to-pdf-run"]');
@@ -250,7 +259,7 @@ await step('build a PDF from an image', async () => {
 });
 
 await step('watermark a document', async () => {
-  await click('button', 'Watermark');
+  await clickToolboxTab('Watermark');
   await page.setInputFiles('[data-testid="tool-file-input"]', join(here, 'fixtures', 'simple-3.pdf'));
   await page.waitForSelector('[data-testid="tool-file-list"]');
   await page.getByTestId('watermark-text').fill('CONFIDENTIAL');

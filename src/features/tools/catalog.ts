@@ -18,6 +18,7 @@ export type ToolboxToolId =
   | 'extract'
   | 'compress'
   | 'images-to-pdf'
+  | 'pdf-to-images'
   | 'watermark'
   | 'page-numbers'
   | 'ocr';
@@ -88,6 +89,13 @@ export const TOOLBOX_TOOLS: readonly ToolboxEntry[] = [
     description: 'Turn PNG, JPG or WebP images into a document.',
     category: 'Convert & stamp',
     icon: 'photo-library',
+  },
+  {
+    id: 'pdf-to-images',
+    name: 'PDF → Images',
+    description: 'Export pages as high-DPI PNG or JPG images in a ZIP.',
+    category: 'Convert & stamp',
+    icon: 'convert',
   },
   {
     id: 'watermark',

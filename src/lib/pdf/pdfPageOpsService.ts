@@ -240,9 +240,14 @@ async function buildSplitFiles(
   const pageCount = doc.getPageCount();
   for (const group of groups) requirePagesInRange(group, pageCount);
   const files: SplitResult['files'] = [];
+  const seenCounts = new Map<string, number>();
   for (const group of groups) {
+    const rawName = groupFileName(baseName, group);
+    const count = (seenCounts.get(rawName) ?? 0) + 1;
+    seenCounts.set(rawName, count);
+    const name = count === 1 ? rawName : rawName.replace(/\.pdf$/i, `-copy${count}.pdf`);
     files.push({
-      name: groupFileName(baseName, group),
+      name,
       bytes: await renderPages(doc, group),
       pages: [...group],
     });
@@ -406,7 +411,8 @@ export async function addWatermark(bytes: Uint8Array, options: WatermarkOptions)
       // Centre the image, then rotate about the page centre so the watermark
       // reads as a diagonal stamp like the text one does.
       const angle = options.angle ?? DEFAULT_WATERMARK_ANGLE;
-      const drawRadians = ((angle - page.getRotation().angle) * Math.PI) / 180;
+      const drawAngle = angle - page.getRotation().angle;
+      const drawRadians = (drawAngle * Math.PI) / 180;
       const x = box.x + (box.width - width) / 2;
       const y = box.y + (box.height - height) / 2;
       const cx = box.x + box.width / 2;
@@ -423,7 +429,7 @@ export async function addWatermark(bytes: Uint8Array, options: WatermarkOptions)
         width,
         height,
         opacity,
-        rotate: degrees(drawRadians),
+        rotate: degrees(drawAngle),
       });
     }
     return doc.save();

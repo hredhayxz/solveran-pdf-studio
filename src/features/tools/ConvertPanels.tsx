@@ -6,9 +6,11 @@ import {
   runImagesToPdf,
   runOcrSearchable,
   runPageNumbers,
+  runPdfToImages,
   runWatermark,
 } from './actions';
 import type { PageNumberOptions } from '../../lib/pdf/types';
+import type { ImageFormat } from '../../lib/convert/imageExportService';
 import type { PageSizePreset } from '../../lib/convert/imageImportService';
 import type { PickedFile } from './ui';
 
@@ -25,7 +27,12 @@ export function ImagesToPdfPanel() {
   const [pageSize, setPageSize] = useState<PageSizePreset>('a4');
   const [orientation, setOrientation] = useState<'auto' | 'portrait' | 'landscape'>('auto');
   const [margin, setMargin] = useState('24');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -47,7 +54,7 @@ export function ImagesToPdfPanel() {
     >
       <FilePicker
         files={files}
-        onFiles={setFiles}
+        onFiles={handleFiles}
         accept={IMAGE_ACCEPT}
         multiple
         label="Add PNG, JPG or WebP images"
@@ -96,6 +103,88 @@ export function ImagesToPdfPanel() {
   );
 }
 
+export function PdfToImagesPanel() {
+  const [files, setFiles] = useState<PickedFile[]>([]);
+  const [format, setFormat] = useState<ImageFormat>('png');
+  const [scale, setScale] = useState<'1' | '2' | '3'>('2');
+  const [ranges, setRanges] = useState('');
+  const [password, setPassword] = useState('');
+  const { outputs, error, busy, run, reset, save } = useToolRun();
+  const file = files[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      aria-label="PDF to Images"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!file) return;
+        void run(() =>
+          runPdfToImages(file, {
+            format,
+            scale: Number.parseInt(scale, 10) || 2,
+            ranges,
+            ...(password.trim() ? { password: password.trim() } : {}),
+          }),
+        );
+      }}
+    >
+      <FilePicker
+        files={files}
+        onFiles={handleFiles}
+        accept={PDF_ACCEPT}
+        label="Choose a PDF to export as images"
+      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ToolSelect
+          label="Image format"
+          value={format}
+          onChange={(value) => setFormat(value)}
+          options={[
+            { value: 'png', label: 'PNG — lossless, crisp text' },
+            { value: 'jpeg', label: 'JPEG — smaller file size' },
+          ]}
+        />
+        <ToolSelect
+          label="Resolution"
+          value={scale}
+          onChange={(value) => setScale(value)}
+          options={[
+            { value: '1', label: 'Standard — 72 DPI (1×)' },
+            { value: '2', label: 'High — 144 DPI (2×)' },
+            { value: '3', label: 'Print — 216 DPI (3×)' },
+          ]}
+        />
+      </div>
+      <ToolInput
+        label="Pages (optional)"
+        value={ranges}
+        onChange={setRanges}
+        placeholder="Leave empty for every page — e.g. 1-3, 5"
+        hint="Pages are packaged into a single ZIP archive in the order listed."
+        data-testid="pdf-to-images-ranges"
+      />
+      <ToolInput
+        label="Open password (if encrypted)"
+        type="password"
+        value={password}
+        onChange={setPassword}
+        placeholder="Leave empty if unlocked"
+      />
+      {error && <ToolAlert>{error}</ToolAlert>}
+      <ToolResults outputs={outputs} onDownload={save} />
+      <ToolButton type="submit" disabled={!file || busy} data-testid="pdf-to-images-run">
+        {busy ? 'Rendering images…' : 'Export images (ZIP)'}
+      </ToolButton>
+    </form>
+  );
+}
+
 const POSITIONS: ReadonlyArray<{ value: PageNumberOptions['position']; label: string }> = [
   { value: 'bottom-center', label: 'Bottom center' },
   { value: 'bottom-right', label: 'Bottom right' },
@@ -109,8 +198,13 @@ export function PageNumbersPanel() {
   const [position, setPosition] = useState<PageNumberOptions['position']>('bottom-center');
   const [template, setTemplate] = useState('Page {n} of {total}');
   const [startAt, setStartAt] = useState('1');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -128,7 +222,7 @@ export function PageNumbersPanel() {
         );
       }}
     >
-      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a PDF to number" />
+      <FilePicker files={files} onFiles={handleFiles} accept={PDF_ACCEPT} label="Choose a PDF to number" />
       <ToolSelect
         label="Position"
         value={position}
@@ -167,9 +261,14 @@ export function WatermarkPanel() {
   const [allPages, setAllPages] = useState(true);
   const [imageFiles, setImageFiles] = useState<PickedFile[]>([]);
   const [imageScale, setImageScale] = useState('40');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
   const image = imageFiles[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -200,7 +299,7 @@ export function WatermarkPanel() {
         );
       }}
     >
-      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a PDF to watermark" />
+      <FilePicker files={files} onFiles={handleFiles} accept={PDF_ACCEPT} label="Choose a PDF to watermark" />
 
       <ToolSelect
         label="Watermark type"
@@ -208,7 +307,7 @@ export function WatermarkPanel() {
         onChange={(value) => setMode(value)}
         options={[
           { value: 'text', label: 'Text' },
-          { value: 'image', label: 'Image (PNG or JPEG)' },
+          { value: 'image', label: 'Image (PNG, JPEG or WebP)' },
         ]}
       />
 
@@ -266,8 +365,13 @@ export function WatermarkPanel() {
 export function ExtractPanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [ranges, setRanges] = useState('1-3');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -279,7 +383,7 @@ export function ExtractPanel() {
         void run(() => runExtract(file, ranges));
       }}
     >
-      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a PDF" />
+      <FilePicker files={files} onFiles={handleFiles} accept={PDF_ACCEPT} label="Choose a PDF" />
       <ToolInput
         label="Pages to keep"
         value={ranges}
@@ -314,8 +418,13 @@ export function OcrPanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [language, setLanguage] = useState<string>('eng');
   const [ranges, setRanges] = useState('');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -328,7 +437,7 @@ export function OcrPanel() {
         void run(() => runOcrSearchable(file, ranges, { language }));
       }}
     >
-      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a scanned PDF" />
+      <FilePicker files={files} onFiles={handleFiles} accept={PDF_ACCEPT} label="Choose a scanned PDF" />
       <ToolSelect
         label="Language"
         value={language}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 import { Icon } from '../../components/icons';
 import { CompressPanel, MergePanel, SplitPanel } from './OrganizePanels';
@@ -7,6 +7,7 @@ import {
   ImagesToPdfPanel,
   OcrPanel,
   PageNumbersPanel,
+  PdfToImagesPanel,
   WatermarkPanel,
 } from './ConvertPanels';
 import { ProtectPanel, UnlockPanel } from './SecurityPanels';
@@ -35,6 +36,7 @@ const PANELS: Record<ToolboxToolId, () => ReactElement> = {
   extract: ExtractPanel,
   compress: CompressPanel,
   'images-to-pdf': ImagesToPdfPanel,
+  'pdf-to-images': PdfToImagesPanel,
   watermark: WatermarkPanel,
   'page-numbers': PageNumbersPanel,
   ocr: OcrPanel,
@@ -50,6 +52,10 @@ export function ToolsWorkspace({
 }) {
   const [activeId, setActiveId] = useState<ToolboxToolId>(initialTool);
   const [railOpen, setRailOpen] = useState(false);
+
+  useEffect(() => {
+    setActiveId(initialTool);
+  }, [initialTool]);
   const active = TOOLBOX_TOOLS.find((entry) => entry.id === activeId) ?? TOOLBOX_TOOLS[0]!;
 
   const rail = (

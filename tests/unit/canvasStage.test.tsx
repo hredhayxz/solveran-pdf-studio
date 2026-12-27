@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { PageCanvas } from '../../src/features/editor/CanvasStage';
+import { CanvasStage, PageCanvas } from '../../src/features/editor/CanvasStage';
 import {
   addAnnotation,
   getAnnotationsFor,
   getEditorState,
   loadDocument,
+  requestFitWidth,
   resetEditorStore,
+  rotatePage,
   setTool,
   setZoom,
   undo,
@@ -337,6 +339,21 @@ describe('PageCanvas', () => {
     expect(annotations[0]!.y).toBeCloseTo(expected.y, 5);
     expect(annotations[0]!.width).toBeCloseTo(expected.width, 5);
     expect(annotations[0]!.height).toBeCloseTo(expected.height, 5);
+  });
+
+  it('fits rotated page width cleanly without re-render loops when Fit width is requested', async () => {
+    render(<CanvasStage />);
+    const stage = screen.getByTestId('canvas-stage');
+    Object.defineProperty(stage, 'clientWidth', { value: 632, configurable: true });
+    // Let dimsByPageId resolve from getDocumentInfo
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    });
+    const pageId = getEditorState().document!.pages[0]!.id;
+    act(() => rotatePage(pageId, 90));
+    act(() => requestFitWidth());
+    // Rotated A4 width is ~841.89pt; available width is 632 - 32 = 600px -> ~0.71 zoom
+    expect(getEditorState().zoom).toBeCloseTo(600 / 841.89, 1);
   });
 });
 

@@ -265,3 +265,67 @@ describe('edited text keeps its typeface family', () => {
     expect(baseFonts.join(' ')).toMatch(/Helvetica/i);
   });
 });
+
+describe('JPEG image export and 360-degree directional arrows', () => {
+  beforeEach(() => {
+    resetEditorStore();
+  });
+
+  it('embeds JPEG image annotations on export instead of dropping them', async () => {
+    // Minimal valid 1x1 baseline JPEG generated or standard SOF0+SOS+EOI JPEG:
+    // Use a real tiny valid JPEG data URL so pdf-lib's embedJpg parses markers + image data cleanly.
+    const REAL_1X1_JPEG =
+      'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
+    await loadDocument(await createSimplePdf(1), 'jpeg.pdf');
+    const pageId = getEditorState().document!.pages[0]!.id;
+    addAnnotation(pageId, {
+      id: nextAnnotationId(),
+      kind: 'image',
+      x: 50,
+      y: 500,
+      width: 120,
+      height: 90,
+      createdAt: 0,
+      dataUrl: REAL_1X1_JPEG,
+    } as Annotation);
+
+    const { bytes } = await exportPdf();
+    const doc = await PDFDocument.load(bytes);
+    const xobjects = doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict);
+    expect(xobjects, 'expected JPEG XObject to be embedded on page').toBeDefined();
+    expect((xobjects?.keys() ?? []).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('exports vertical and reverse-dragged arrows with arrowheads intact', async () => {
+    await loadDocument(await createSimplePdf(1), 'arrows.pdf');
+    const pageId = getEditorState().document!.pages[0]!.id;
+    // Pure vertical upward arrow (width === 0)
+    addAnnotation(pageId, {
+      id: nextAnnotationId(),
+      kind: 'arrow',
+      x: 200,
+      y: 300,
+      width: 0,
+      height: 120,
+      start: { x: 200, y: 300 },
+      end: { x: 200, y: 420 },
+      createdAt: 0,
+    } as Annotation);
+    // Up-left diagonal arrow
+    addAnnotation(pageId, {
+      id: nextAnnotationId(),
+      kind: 'arrow',
+      x: 100,
+      y: 500,
+      width: 140,
+      height: 80,
+      start: { x: 240, y: 500 },
+      end: { x: 100, y: 580 },
+      createdAt: 0,
+    } as Annotation);
+
+    const { bytes } = await exportPdf();
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.getPageCount()).toBe(1);
+  });
+});

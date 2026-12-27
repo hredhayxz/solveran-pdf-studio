@@ -16,18 +16,23 @@ const PDF_ACCEPT = 'application/pdf,.pdf';
 
 export function MergePanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
-  /** Per-file passwords, keyed so they follow a file through reordering. */
+  /** Per-file passwords, keyed by stable file id so they follow reordering. */
   const [passwords, setPasswords] = useState<Record<string, string>>({});
   const [fallbackPassword, setFallbackPassword] = useState('');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   /**
    * Files carry their own password because a merge can legitimately mix
-   * differently-locked documents. The shared field below is only a
-   * convenience for the common "they all use the same password" case.
+   * differently-locked documents. Using `file.id` (without list index) ensures
+   * moving a file up or down never drops or swaps its password.
    */
-  const keyOf = (file: PickedFile, index: number): string =>
-    `${file.name}#${file.bytes.length}#${index}`;
+  const keyOf = (file: PickedFile): string =>
+    file.id ?? `${file.name}#${file.bytes.length}`;
 
   const move = (index: number, delta: number): void => {
     const target = index + delta;
@@ -36,14 +41,26 @@ export function MergePanel() {
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved!);
     setFiles(next);
+    reset();
   };
 
   const remove = (index: number): void => {
+    const removed = files[index];
     setFiles(files.filter((_, position) => position !== index));
+    if (removed) {
+      const k = keyOf(removed);
+      setPasswords((prev) => {
+        if (!(k in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[k];
+        return copy;
+      });
+    }
+    reset();
   };
 
-  const effectivePassword = (file: PickedFile, index: number): string =>
-    (passwords[keyOf(file, index)] ?? '').trim() || fallbackPassword.trim();
+  const effectivePassword = (file: PickedFile): string =>
+    (passwords[keyOf(file)] ?? '').trim() || fallbackPassword.trim();
 
   return (
     <form
@@ -53,8 +70,8 @@ export function MergePanel() {
         event.preventDefault();
         void run(() =>
           runMerge(
-            files.map((file, index) => {
-              const password = effectivePassword(file, index);
+            files.map((file) => {
+              const password = effectivePassword(file);
               return password ? { ...file, password } : file;
             }),
           ),
@@ -63,7 +80,7 @@ export function MergePanel() {
     >
       <FilePicker
         files={files}
-        onFiles={setFiles}
+        onFiles={handleFiles}
         accept={PDF_ACCEPT}
         multiple
         label="Add PDFs to merge"
@@ -74,7 +91,7 @@ export function MergePanel() {
         <ol className="flex flex-col gap-2" data-testid="merge-order">
           {files.map((file, index) => (
             <li
-              key={keyOf(file, index)}
+              key={file.id ?? `${file.name}-${index}`}
               className="flex flex-col gap-2 rounded-lg bg-surface-container px-3 py-2"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
@@ -115,9 +132,9 @@ export function MergePanel() {
                 type="password"
                 aria-label={`Password for ${file.name}`}
                 placeholder="Password, if this file is locked"
-                value={passwords[keyOf(file, index)] ?? ''}
+                value={passwords[keyOf(file)] ?? ''}
                 onChange={(event) =>
-                  setPasswords({ ...passwords, [keyOf(file, index)]: event.target.value })
+                  setPasswords({ ...passwords, [keyOf(file)]: event.target.value })
                 }
                 className="h-10 rounded-md border border-outline-variant bg-surface px-3 text-xs text-on-surface outline-none focus-visible:border-primary"
               />
@@ -152,8 +169,13 @@ export function SplitPanel() {
   const [mode, setMode] = useState<SplitMode['kind']>('ranges');
   const [ranges, setRanges] = useState('1-3, 5');
   const [every, setEvery] = useState('1');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   const buildMode = (): SplitMode => {
     if (mode === 'ranges') return { kind: 'ranges', ranges };
@@ -171,7 +193,7 @@ export function SplitPanel() {
         void run(() => runSplit(file, buildMode()));
       }}
     >
-      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a PDF to split" />
+      <FilePicker files={files} onFiles={handleFiles} accept={PDF_ACCEPT} label="Choose a PDF to split" />
       <ToolSelect
         label="Split by"
         value={mode}
@@ -220,8 +242,13 @@ const LEVELS: ReadonlyArray<{ value: CompressionLevel; label: string }> = [
 export function CompressPanel() {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [level, setLevel] = useState<CompressionLevel>('medium');
-  const { outputs, error, busy, run, save } = useToolRun();
+  const { outputs, error, busy, run, reset, save } = useToolRun();
   const file = files[0];
+
+  const handleFiles = (next: PickedFile[]): void => {
+    setFiles(next);
+    reset();
+  };
 
   return (
     <form
@@ -233,7 +260,7 @@ export function CompressPanel() {
         void run(() => runCompress(file, level));
       }}
     >
-      <FilePicker files={files} onFiles={setFiles} accept={PDF_ACCEPT} label="Choose a PDF to compress" />
+      <FilePicker files={files} onFiles={handleFiles} accept={PDF_ACCEPT} label="Choose a PDF to compress" />
       <ToolSelect
         label="Preset"
         value={level}

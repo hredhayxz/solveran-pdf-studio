@@ -64,6 +64,25 @@ describe('addSearchableTextLayer', () => {
     expect(texts[0]).toContain('Rotated');
   });
 
+  it('uses each page intrinsic /Rotate automatically when options.rotation is omitted', async () => {
+    const { degrees } = await import('pdf-lib');
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([595, 842]);
+    page.setRotation(degrees(90));
+    const rotatedPdf = await doc.save();
+
+    const out = await addSearchableTextLayer(rotatedPdf, [
+      {
+        pageNumber: 1,
+        text: 'IntrinsicRotated',
+        confidence: 95,
+        words: [word('IntrinsicRotated', 200, 120, 420, 160)],
+      },
+    ]);
+    const texts = await extractAllText(out);
+    expect(texts[0]).toContain('IntrinsicRotated');
+  });
+
   it('ignores empty words and empty results', async () => {
     const pdf = await createSimplePdf(1);
     const out = await addSearchableTextLayer(

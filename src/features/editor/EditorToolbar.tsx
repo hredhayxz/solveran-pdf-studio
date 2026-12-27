@@ -3,13 +3,12 @@ import { Icon } from '../../components/icons';
 import type { IconName } from '../../components/icons';
 import {
   getEditorState,
-  getSourceBytesFor,
   loadDocument,
   redo,
   removeAnnotation,
   requestFitWidth,
+  selectAnnotation,
   setError,
-  getSourcePassword,
   setExporting,
   setTool,
   setZoom,
@@ -64,8 +63,8 @@ const TOOLS: readonly ToolDef[] = [
 
 const ZOOM_STEP = 0.25;
 
-/** What the current tool does, shown next to it. */
-const TOOL_HINTS: Partial<Record<ToolId, string>> = {
+/** What the current tool does, shown in the editor status bar. */
+export const TOOL_HINTS: Partial<Record<ToolId, string>> = {
   text: 'Click text on the page to edit it — or empty space to add a box',
   image: 'Click the page, then choose an image',
   signature: 'Pick a signature, then click where it should go',
@@ -114,20 +113,13 @@ async function exportImagesAction(): Promise<void> {
   if (state.isExporting) return;
   setExporting(true);
   try {
-    // Multi-document + rotation aware: resolve every editor page through
-    // its source (blank pages are skipped and reported).
-    const requests = document.pages.map((page) => {
-      const source = getSourceBytesFor(page.source);
-      return {
-        bytes: (source?.bytes ?? new Uint8Array(0)) as Uint8Array,
-        pageNumber: (source?.pageIndex ?? 0) + 1,
-        rotation: page.rotation,
-      };
-    });
-    const result = await exportPagesAsImages(requests, {
+    // Export the live edited document first so every annotation, whiteout,
+    // signature, blank page, rotation, and true redaction appears in the
+    // rasterized PNGs — never raw unredacted source pages.
+    const exported = await exportPdf();
+    const result = await exportPagesAsImages(exported.bytes, {
       format: 'png',
       scale: 2,
-      ...(getSourcePassword() !== null ? { password: getSourcePassword()! } : {}),
     });
     downloadZip(result.zip, editedFilename(document.name).replace('.pdf', '-images'));
     setError(null);
@@ -222,6 +214,16 @@ export function EditorToolbar() {
         }
         return;
       }
+      if (event.key === 'Escape') {
+        if (state.selectedAnnotationId) {
+          event.preventDefault();
+          selectAnnotation(null);
+        } else if (state.tool !== 'select') {
+          event.preventDefault();
+          setTool('select');
+        }
+        return;
+      }
       // Delete/Backspace removes the selected annotation.
       if (
         (event.key === 'Delete' || event.key === 'Backspace') &&
@@ -238,7 +240,7 @@ export function EditorToolbar() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state.selectedAnnotationId, state.document]);
+  }, [state.selectedAnnotationId, state.document, state.tool]);
 
   return (
     <>
@@ -259,13 +261,12 @@ export function EditorToolbar() {
     <div
       role="toolbar"
       aria-label="Editor tools"
-      className="flex flex-col gap-1 border-b border-outline-variant bg-surface-container-low p-2 lg:flex-row lg:items-center"
+      className="flex flex-col gap-1 border-b border-outline-variant bg-surface-container-low px-2 py-1.5 lg:flex-row lg:items-center lg:gap-1.5"
     >
-      {/* Tool + history + zoom strip. It scrolls sideways instead of wrapping:
-          on a phone the rail used to stack into four rows and eat ~40% of the
-          viewport, leaving almost no canvas. `min-w-0` lets the strip shrink
-          below its content so the overflow actually engages. */}
-      <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 lg:flex-1 lg:pb-0">
+      {/* Tool + history + zoom strip. On phones/tablets buttons use 44px touch
+          targets and scroll horizontally; on desktop (lg+) 36px buttons keep
+          all 19 tools, undo/redo, and zoom controls visible without clipping. */}
+      <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto pb-0.5 lg:flex-1 lg:pb-0">
       {TOOLS.map((tool) => {
         const active = state.tool === tool.id;
         return (
@@ -276,7 +277,7 @@ export function EditorToolbar() {
             title={tool.label}
             aria-pressed={active}
             onClick={() => setTool(tool.id)}
-            className={`m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full ${
+            className={`m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full lg:min-h-9 lg:w-9 ${
               active ? 'bg-primary text-on-primary' : 'text-on-surface-variant'
             }`}
           >
@@ -287,24 +288,13 @@ export function EditorToolbar() {
 
       <span className="mx-1 h-6 w-px shrink-0 bg-outline-variant" aria-hidden="true" />
 
-      {/* One line that says what the active tool will do, so a click never
-          feels like a no-op. */}
-      {TOOL_HINTS[state.tool] && (
-        <p
-          data-testid="tool-hint"
-          className="shrink-0 whitespace-nowrap px-2 text-xs text-on-surface-variant"
-        >
-          {TOOL_HINTS[state.tool]}
-        </p>
-      )}
-
       <button
         type="button"
         aria-label="Undo"
         title="Undo (Ctrl+Z)"
         disabled={!state.canUndo}
         onClick={() => undo()}
-        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40 lg:min-h-9 lg:w-9"
       >
         <Icon name="undo" size={20} />
       </button>
@@ -314,7 +304,7 @@ export function EditorToolbar() {
         title="Redo (Ctrl+Shift+Z)"
         disabled={!state.canRedo}
         onClick={() => redo()}
-        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant disabled:opacity-40 lg:min-h-9 lg:w-9"
       >
         <Icon name="redo" size={20} />
       </button>
@@ -326,14 +316,14 @@ export function EditorToolbar() {
         aria-label="Zoom out"
         title="Zoom out"
         onClick={() => setZoom(state.zoom - ZOOM_STEP)}
-        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant lg:min-h-9 lg:w-9"
       >
         <Icon name="zoom-out" size={20} />
       </button>
       <span
         data-testid="zoom-level"
         aria-live="polite"
-        className="min-w-12 shrink-0 text-center text-sm tabular-nums text-on-surface"
+        className="min-w-11 shrink-0 text-center text-xs font-medium tabular-nums text-on-surface sm:text-sm"
       >
         {zoomPercent}
       </span>
@@ -342,7 +332,7 @@ export function EditorToolbar() {
         aria-label="Zoom in"
         title="Zoom in"
         onClick={() => setZoom(state.zoom + ZOOM_STEP)}
-        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant lg:min-h-9 lg:w-9"
       >
         <Icon name="zoom-in" size={20} />
       </button>
@@ -351,16 +341,13 @@ export function EditorToolbar() {
         aria-label="Fit width"
         title="Fit width"
         onClick={() => requestFitWidth()}
-        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant"
+        className="m3-state flex min-h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant lg:min-h-9 lg:w-9"
       >
         <Icon name="fit-width" size={20} />
       </button>
       </div>
 
-      {/* Actions: their own row on phones, pinned right on laptops and up.
-          Only the export group carries `lg:ml-auto` so exactly one auto
-          margin drives the split — two of them used to wrap Export PDF onto
-          a lonely second row. */}
+      {/* Actions: their own row on phones, pinned right on laptops and up. */}
       <div className="flex shrink-0 items-center gap-1 lg:ml-auto">
       {formFieldCount > 0 && (
         <button
@@ -368,7 +355,7 @@ export function EditorToolbar() {
           aria-label={`Form fields (${formFieldCount})`}
           title="Fill the form fields this PDF already has"
           onClick={() => setFormsOpen(true)}
-          className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-2.5 text-sm font-medium text-on-surface-variant sm:px-4"
+          className="m3-state flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-outline-variant px-2.5 text-xs font-medium text-on-surface-variant sm:px-3.5 sm:text-sm lg:min-h-9"
         >
           <Icon name="tool-form-text" size={18} /> Forms
           <span className="rounded-full bg-primary-container px-1.5 text-[11px] font-semibold text-on-primary-container">
@@ -381,7 +368,7 @@ export function EditorToolbar() {
         aria-label="Export as images"
         title="Export pages as PNG images (ZIP)"
         onClick={() => void exportImagesAction()}
-        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-2.5 text-sm font-medium text-on-surface-variant sm:px-4"
+        className="m3-state flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-outline-variant px-2.5 text-xs font-medium text-on-surface-variant sm:px-3.5 sm:text-sm lg:min-h-9"
       >
         <Icon name="photo-library" size={18} /> Images
       </button>
@@ -390,7 +377,7 @@ export function EditorToolbar() {
         aria-label="OCR current page"
         title="Make this PDF searchable — downloads a PDF with an invisible text layer"
         onClick={() => void ocrPageAction()}
-        className="m3-state flex min-h-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-2.5 text-sm font-medium text-on-surface-variant sm:px-4"
+        className="m3-state flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-outline-variant px-2.5 text-xs font-medium text-on-surface-variant sm:px-3.5 sm:text-sm lg:min-h-9"
       >
         <Icon name="ocr" size={18} /> OCR
       </button>
@@ -400,7 +387,7 @@ export function EditorToolbar() {
         aria-label="Export PDF"
         title="Export PDF (Ctrl+S)"
         onClick={() => void exportActiveDocument()}
-        className="m3-state flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-2.5 text-sm font-medium text-on-primary sm:px-4 lg:flex-none"
+        className="m3-state flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium text-on-primary sm:px-4 sm:text-sm lg:min-h-9 lg:flex-none"
       >
         <Icon name="download" size={18} />
         Export PDF

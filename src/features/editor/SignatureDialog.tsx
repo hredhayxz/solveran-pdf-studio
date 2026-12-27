@@ -57,6 +57,17 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
   const refreshSaved = (): void => {
     listSignatures()
       .then((entries) => setSaved(entries))
@@ -65,6 +76,19 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
 
   const getCtx = (): CanvasRenderingContext2D | null =>
     canvasRef.current?.getContext('2d') ?? null;
+
+  const toPadCoords = (
+    canvas: HTMLCanvasElement,
+    event: React.PointerEvent<HTMLCanvasElement>,
+  ): { x: number; y: number } => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? canvas.width / rect.width : 1;
+    const scaleY = rect.height > 0 ? canvas.height / rect.height : 1;
+    return {
+      x: (event.clientX - rect.left) * scaleX,
+      y: (event.clientY - rect.top) * scaleY,
+    };
+  };
 
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     const canvas = canvasRef.current;
@@ -76,21 +100,21 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
     } catch {
       // jsdom / released pointers: capture is best-effort.
     }
-    const rect = canvas.getBoundingClientRect();
+    const pt = toPadCoords(canvas, event);
     ctx.beginPath();
-    ctx.moveTo(event.clientX - rect.left, event.clientY - rect.top);
+    ctx.moveTo(pt.x, pt.y);
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLCanvasElement>): void => {
     const canvas = canvasRef.current;
     const ctx = getCtx();
     if (!canvas || !ctx || !drawingRef.current) return;
-    const rect = canvas.getBoundingClientRect();
+    const pt = toPadCoords(canvas, event);
     ctx.strokeStyle = '#1f1f1f';
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineTo(event.clientX - rect.left, event.clientY - rect.top);
+    ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
     setHasInk(true);
   };
@@ -165,7 +189,7 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Signature pad"
         data-testid="signature-dialog"
-        className="w-full max-w-md space-y-4 rounded-lg bg-surface p-4"
+        className="max-h-[90vh] w-full max-w-md space-y-4 overflow-y-auto rounded-xl border border-outline-variant bg-surface p-4 sm:p-5"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 className="text-base font-medium text-on-surface">Signature</h2>
@@ -235,7 +259,7 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
           <input
             id="signature-upload-input"
             type="file"
-            accept="image/png"
+            accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
             aria-label="Upload signature image"
             onChange={(event) => {
               const file = event.target.files?.[0];
@@ -244,7 +268,7 @@ export function SignatureDialog({ onClose }: { onClose: () => void }) {
               reader.onload = () => setUploadedDataUrl(String(reader.result));
               reader.readAsDataURL(file);
             }}
-            className="w-full text-sm text-on-surface"
+            className="w-full text-xs text-on-surface-variant file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-secondary-container file:px-3.5 file:py-2 file:text-xs file:font-medium file:text-on-secondary-container"
           />
           {uploadedDataUrl && (
             <img

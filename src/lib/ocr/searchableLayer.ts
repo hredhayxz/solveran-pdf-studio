@@ -34,12 +34,12 @@ export async function addSearchableTextLayer(
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: false });
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const scale = options.scale ?? 2;
-  const rotation = options.rotation ?? 0;
   const documentPages = doc.getPages();
 
   for (const result of pages) {
     const page = documentPages[result.pageNumber - 1];
     if (!page) continue;
+    const rotation = options.rotation ?? page.getRotation().angle;
     // pdf-lib's getSize() reports the un-rotated page box, which is the space
     // the coordinate helpers expect.
     const { width, height } = page.getSize();

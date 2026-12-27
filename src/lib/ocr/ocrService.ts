@@ -104,7 +104,10 @@ export async function recognizePdf(
     .then((service) =>
       service.getDocumentInfo(bytes, ...(options.password !== undefined ? [options.password] : [])),
     )
-    .catch(() => {
+    .catch((error: unknown) => {
+      if (error instanceof Error && (error.name === 'PdfPasswordError' || error.name === 'PdfParseError')) {
+        throw error;
+      }
       throw new Error('Not a readable PDF — cannot run OCR.');
     });
 

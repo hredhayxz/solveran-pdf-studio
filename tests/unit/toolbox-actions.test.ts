@@ -284,6 +284,40 @@ describe('runSplit', () => {
       runSplit({ name: 'a.pdf', bytes: createEmptyPdf() }, { kind: 'odd-even' }),
     ).rejects.toThrow(/empty/i);
   });
+
+  it('names split archives after the document stem and disambiguates duplicate ranges', async () => {
+    const pdf = await createSimplePdf(3);
+    const [output] = await runSplit(
+      { name: 'quarterly.pdf', bytes: pdf },
+      { kind: 'ranges', ranges: '1, 1' },
+    );
+    expect(output!.name).toBe('quarterly-split.zip');
+    expect(output!.mimeType).toBe('application/zip');
+  });
+
+  it('surfaces corrupt or locked PDF errors instead of bogus out-of-range messages', async () => {
+    await expect(
+      runSplit({ name: 'bad.pdf', bytes: createFakePdfBytes() }, { kind: 'ranges', ranges: '1' }),
+    ).rejects.toThrow(/PDF/i);
+    const locked = await encrypt(await createSimplePdf(2), {
+      userPassword: 'secret',
+      ownerPassword: 'owner',
+    });
+    await expect(
+      runSplit({ name: 'locked.pdf', bytes: locked }, { kind: 'ranges', ranges: '1' }),
+    ).rejects.toThrow(/password/i);
+  });
+
+  it('formats range errors without doubled quotation marks', async () => {
+    const pdf = await createSimplePdf(3);
+    const err = await runSplit(
+      { name: 'a.pdf', bytes: pdf },
+      { kind: 'ranges', ranges: '0' },
+    ).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toContain('"0"');
+    expect((err as Error).message).not.toContain('""0""');
+  });
 });
 
 describe('runExtract', () => {
@@ -297,6 +331,19 @@ describe('runExtract', () => {
   it('surfaces range errors', async () => {
     const pdf = await createSimplePdf(2);
     await expect(runExtract({ name: 'a.pdf', bytes: pdf }, '9')).rejects.toThrow(/outside/i);
+  });
+
+  it('reports corrupt or locked inputs honestly during extract', async () => {
+    await expect(
+      runExtract({ name: 'corrupt.pdf', bytes: createFakePdfBytes() }, '1'),
+    ).rejects.toThrow(/PDF/i);
+    const locked = await encrypt(await createSimplePdf(2), {
+      userPassword: 'pw',
+      ownerPassword: 'owner',
+    });
+    await expect(runExtract({ name: 'locked.pdf', bytes: locked }, '1')).rejects.toThrow(
+      /password/i,
+    );
   });
 });
 
@@ -318,6 +365,14 @@ describe('runImagesToPdf', () => {
     await expect(
       runImagesToPdf([{ name: 'x.bmp', bytes: new Uint8Array([1, 2, 3, 4]) }]),
     ).rejects.toThrow(/not a PNG, JPEG, or WebP/i);
+  });
+
+  it('clamps oversized margins safely on fixed page presets', async () => {
+    const [output] = await runImagesToPdf(
+      [{ name: 'scan.png', bytes: TINY_PNG }],
+      { pageSize: 'a4', margin: 900 },
+    );
+    expect(await pageCountOf(output!.bytes)).toBe(1);
   });
 });
 

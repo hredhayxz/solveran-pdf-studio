@@ -36,7 +36,7 @@ export function parsePageRanges(input: string, pageCount: number): ParsedRange {
   for (const rawToken of rawTokens) {
     const token = rawToken;
     if (token.length === 0) {
-      throw new RangeParseError('syntax', '""');
+      throw new RangeParseError('syntax', '');
     }
 
     const parts = token.split(RANGE_SEPARATOR);
@@ -44,13 +44,13 @@ export function parsePageRanges(input: string, pageCount: number): ParsedRange {
       // Leading hyphen: "-5" is a negative page (clearer error than syntax),
       // anything else ("-abc", "1--3") is junk syntax.
       if (parts.length === 2 && /^\d+$/.test(parts[1] ?? '')) {
-        throw new RangeParseError('negative', `"${token}"`);
+        throw new RangeParseError('negative', token);
       }
-      throw new RangeParseError('syntax', `"${token}"`);
+      throw new RangeParseError('syntax', token);
     }
     if (parts.slice(1).some((part) => part.length === 0)) {
       // Trailing or doubled hyphen: "1-", "1--3", "5-".
-      throw new RangeParseError('syntax', `"${token}"`);
+      throw new RangeParseError('syntax', token);
     }
 
     let start: number;
@@ -62,20 +62,20 @@ export function parsePageRanges(input: string, pageCount: number): ParsedRange {
       start = parsePageNumber(parts[0]!, token);
       end = parsePageNumber(parts[1]!, token);
     } else {
-      throw new RangeParseError('syntax', `"${token}"`);
+      throw new RangeParseError('syntax', token);
     }
 
     if (start === 0 || end === 0) {
-      throw new RangeParseError('zero', `"${token}"`);
+      throw new RangeParseError('zero', token);
     }
     if (start < 0 || end < 0) {
-      throw new RangeParseError('negative', `"${token}"`);
+      throw new RangeParseError('negative', token);
     }
     if (end < start) {
-      throw new RangeParseError('reversed', `"${token}"`);
+      throw new RangeParseError('reversed', token);
     }
     if (start > pageCount || end > pageCount) {
-      throw new RangeParseError('out-of-range', `"${token}"`);
+      throw new RangeParseError('out-of-range', token);
     }
 
     const group: number[] = [];
@@ -122,16 +122,16 @@ export function evenPages(pageCount: number): number[] {
 
 function parsePageNumber(part: string, token: string): number {
   if (!/^\d+$/.test(part)) {
-    throw new RangeParseError('syntax', `"${token}"`);
+    throw new RangeParseError('syntax', token);
   }
   // Guard against absurd magnitudes before parsing (still a syntax error to
   // the user, but avoids float precision surprises for 30-digit inputs).
   if (part.length > 9) {
-    throw new RangeParseError('out-of-range', `"${token}"`);
+    throw new RangeParseError('out-of-range', token);
   }
   const value = Number.parseInt(part, 10);
   if (value === 0) {
-    throw new RangeParseError('zero', `"${token}"`);
+    throw new RangeParseError('zero', token);
   }
   return value;
 }

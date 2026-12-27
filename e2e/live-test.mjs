@@ -13,7 +13,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { PDFDocument } from 'pdf-lib';
+import JSZip from 'jszip';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { getDocument as getPdfJsDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -122,6 +123,34 @@ async function run() {
       ? `zone ${Math.round(iconCentre.zone)} vs icon ${Math.round(iconCentre.icon)}`
       : 'icon not found',
   );
+  await sleep(600); // allow lazy framer-motion chunk to hydrate
+  const landingVisibility = await page.evaluate(() => {
+    const cards = Array.from(document.querySelectorAll('[data-tool-id]'));
+    const allCardsOpaque =
+      cards.length === 12 &&
+      cards.every((el) => Number.parseFloat(getComputedStyle(el.parentElement ?? el).opacity) > 0.95);
+    const devCard = document.querySelector('#developer article');
+    const devOpaque =
+      devCard !== null &&
+      Number.parseFloat(getComputedStyle(devCard.parentElement ?? devCard).opacity) > 0.95;
+    const scanBeam = document.querySelector('.animate-scan-pass');
+    const scanBg = scanBeam ? getComputedStyle(scanBeam).backgroundImage : 'none';
+    return { allCardsOpaque, devOpaque, hasScanGradient: scanBg !== 'none' };
+  });
+  check('all 12 feature cards remain visible after motion hydration', landingVisibility.allCardsOpaque);
+  check('developer card remains visible after motion hydration', landingVisibility.devOpaque);
+  check('hero scan-pass gradient resolves valid CSS token', landingVisibility.hasScanGradient);
+
+  // Verify footer category deep-linking opens the specific matching toolbox tool
+  await page.getByRole('navigation', { name: 'Tool categories' }).getByRole('link', { name: 'Organize' }).click();
+  await page.waitForSelector('[data-testid="tools-workspace"]', { timeout: 10000 });
+  check(
+    'footer Organize link opens Merge PDFs in toolbox',
+    await page.getByRole('heading', { name: 'Merge PDFs' }).isVisible(),
+  );
+  await page.getByRole('button', { name: 'Back to home' }).click();
+  await page.waitForSelector('[data-testid="dropzone"]', { timeout: 10000 });
+
   check('no console errors on landing', consoleErrors.length === 0, consoleErrors.join(' | '));
   await page.screenshot({ path: join(artifacts, '01-landing.png'), fullPage: true });
 
@@ -134,6 +163,28 @@ async function run() {
   check('three page canvases mounted', canvasCount === 3, `got ${canvasCount}`);
   const ink = await canvasInk(page, '[data-testid="page-canvas"]');
   check('first page raster actually painted', ink > 500, `ink pixels: ${ink}`);
+  const desktopChrome = await page.evaluate(() => {
+    const fitBtn = document.querySelector('button[aria-label="Fit width"]');
+    const fitRect = fitBtn?.getBoundingClientRect();
+    const inspector = document.querySelector('aside[aria-label="Inspector"]');
+    const stage = document.querySelector('[data-testid="canvas-stage"]');
+    return {
+      fitRight: Math.round(fitRect?.right ?? 9999),
+      fitVisible: Boolean(fitRect && fitRect.width > 0 && fitRect.right <= window.innerWidth),
+      inspectorH: Math.round(inspector?.getBoundingClientRect().height ?? 0),
+      stageH: Math.round(stage?.getBoundingClientRect().height ?? 0),
+    };
+  });
+  check(
+    'desktop 1440px toolbar shows all tools and Fit width without clipping',
+    desktopChrome.fitVisible,
+    `Fit width right=${desktopChrome.fitRight}px`,
+  );
+  check(
+    'desktop inspector fills full workspace height',
+    desktopChrome.inspectorH >= desktopChrome.stageH - 2,
+    `inspector ${desktopChrome.inspectorH}px vs stage ${desktopChrome.stageH}px`,
+  );
   check('no console errors while opening', consoleErrors.length === 0, consoleErrors.join(' | '));
   await page.screenshot({ path: join(artifacts, '02-editor-opened.png'), fullPage: true });
 
@@ -410,6 +461,47 @@ async function run() {
       `toolbar height ${m.barH}px`,
     );
   }
+  await page.setViewportSize({ width: 320, height: 800 });
+  await sleep(400);
+  const mobile320Geometry = await page.evaluate(() => {
+    const pagesBtn = document.querySelector('button[aria-label="Open page panel"]')?.getBoundingClientRect();
+    const propsBtn = document.querySelector('button[aria-label="Open inspector"]')?.getBoundingClientRect();
+    const firstCanvas = document.querySelector('[data-testid="page-canvas"]')?.getBoundingClientRect();
+    const closeEditorBtn = Array.from(document.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Close editor',
+    );
+    const footerBar = closeEditorBtn?.parentElement?.getBoundingClientRect();
+    return {
+      pillsClearCanvas: Boolean(
+        pagesBtn && propsBtn && firstCanvas && pagesBtn.bottom <= firstCanvas.top + 2 && propsBtn.bottom <= firstCanvas.top + 2,
+      ),
+      footerH: Math.round(footerBar?.height ?? 999),
+    };
+  });
+  check(
+    'mobile 320px: Pages & Properties pills do not overlap page 1 content',
+    mobile320Geometry.pillsClearCanvas,
+  );
+  check(
+    'mobile 320px: bottom editor bar stays on one compact row',
+    mobile320Geometry.footerH <= 52,
+    `height ${mobile320Geometry.footerH}px`,
+  );
+  // Open & close Properties drawer on 320px — verify zero trap
+  await page.getByRole('button', { name: 'Open inspector' }).click();
+  await sleep(250);
+  const inspectorBackdropW = await page.evaluate(
+    () => Math.round(document.querySelector('button[aria-label="Close inspector overlay"]')?.getBoundingClientRect().width ?? 0),
+  );
+  check('mobile 320px: Properties drawer leaves clickable backdrop', inspectorBackdropW >= 40, `${inspectorBackdropW}px`);
+  await page.screenshot({ path: join(artifacts, '08b-drawer-320.png') });
+  await page.getByRole('button', { name: 'Close inspector', exact: true }).click();
+  await sleep(200);
+  check(
+    'mobile 320px: Close inspector button closes Properties drawer',
+    (await page.locator('button[aria-label="Close inspector overlay"]').count()) === 0,
+  );
+
   await page.setViewportSize({ width: 390, height: 844 });
   await sleep(500);
   await page.screenshot({ path: join(artifacts, '08-editor-mobile.png') });
@@ -498,6 +590,31 @@ async function run() {
   await imageDownload.saveAs(join(artifacts, 'toolbox-images.pdf'));
   const imagesDoc = await PDFDocument.load(readFileSync(join(artifacts, 'toolbox-images.pdf')));
   check('images→PDF yields a one-page document', imagesDoc.getPageCount() === 1, `got ${imagesDoc.getPageCount()}`);
+
+  // PDF → Images (JPEG + custom page range 2, 1)
+  await page
+    .getByRole('navigation', { name: 'Toolbox tools' })
+    .getByRole('button', { name: 'PDF → Images', exact: true })
+    .click();
+  await page.setInputFiles('[data-testid="tool-file-input"]', join(fixtures, 'simple-3.pdf'));
+  await page.waitForSelector('[data-testid="tool-file-list"]');
+  await page.getByLabel('Image format').selectOption('jpeg');
+  await page.fill('[data-testid="pdf-to-images-ranges"]', '2, 1');
+  await page.click('[data-testid="pdf-to-images-run"]');
+  await page.waitForSelector('[data-testid="tool-results"]', { timeout: 30000 });
+  const [pdfToImgDl] = await Promise.all([
+    page.waitForEvent('download', { timeout: 20000 }),
+    page.getByRole('button', { name: 'Save' }).click(),
+  ]);
+  const pdfToImgZipPath = join(artifacts, 'toolbox-pdf-to-images.zip');
+  await pdfToImgDl.saveAs(pdfToImgZipPath);
+  const loadedZip = await JSZip.loadAsync(readFileSync(pdfToImgZipPath));
+  const zipEntries = Object.keys(loadedZip.files).sort();
+  check(
+    'PDF→Images packages requested pages as JPEGs in a ZIP',
+    zipEntries.length === 2 && zipEntries[0] === 'page-001.jpg' && zipEntries[1] === 'page-002.jpg',
+    zipEntries.join(', '),
+  );
 
   /* ---------------------------------------------------------------- */
   await section('Toolbox responsive matrix');

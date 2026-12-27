@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { EditorToolbar } from './EditorToolbar';
+import { EditorToolbar, TOOL_HINTS } from './EditorToolbar';
 import { InspectorPanel } from './InspectorPanel';
 import { ThumbnailRail } from './ThumbnailRail';
 import { CanvasStage } from './CanvasStage';
@@ -173,7 +173,7 @@ export function EditorWorkspace({
   }
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col">
+    <div className="flex h-[calc(100vh-4rem)] supports-[height:100dvh]:h-[calc(100dvh-4rem)] flex-col">
       <EditorToolbar />
       {state.error && (
         <div
@@ -198,7 +198,7 @@ export function EditorWorkspace({
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         {/* Thumbnail rail: docked on desktop, drawer on smaller screens. */}
-        <div className="hidden min-h-0 lg:block">
+        <div className="hidden h-full min-h-0 lg:block">
           <ThumbnailRail />
         </div>
 
@@ -209,7 +209,7 @@ export function EditorWorkspace({
             type="button"
             aria-label="Open page panel"
             onClick={() => setRailOpen(true)}
-            className="m3-state absolute left-3 top-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-medium text-on-surface shadow-none lg:hidden"
+            className="m3-state absolute left-3 top-3 z-20 inline-flex min-h-10 items-center gap-2 rounded-full border border-outline-variant bg-surface-container-high/95 px-3.5 text-sm font-medium text-on-surface shadow-sm backdrop-blur-sm lg:hidden"
           >
             <Icon name="pages" size={16} /> Pages
           </button>
@@ -217,12 +217,15 @@ export function EditorWorkspace({
             type="button"
             aria-label="Open inspector"
             onClick={() => setInspectorOpen(true)}
-            className="m3-state absolute right-3 top-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-full bg-surface-container-high px-4 text-sm font-medium text-on-surface xl:hidden"
+            className="m3-state absolute right-3 top-3 z-20 inline-flex min-h-10 items-center gap-2 rounded-full border border-outline-variant bg-surface-container-high/95 px-3.5 text-sm font-medium text-on-surface shadow-sm backdrop-blur-sm xl:hidden"
           >
             <Icon name="properties" size={16} /> Properties
           </button>
           {railOpen && (
             <div className="absolute inset-0 z-30 flex lg:hidden">
+              <div className="h-full w-72 max-w-[calc(100vw-3rem)] bg-surface shadow-xl">
+                <ThumbnailRail onClose={() => setRailOpen(false)} />
+              </div>
               <button
                 type="button"
                 aria-label="Close page panel overlay"
@@ -230,9 +233,6 @@ export function EditorWorkspace({
                 style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
                 onClick={() => setRailOpen(false)}
               />
-              <div className="w-72 bg-surface">
-                <ThumbnailRail onClose={() => setRailOpen(false)} />
-              </div>
             </div>
           )}
           {inspectorOpen && (
@@ -244,34 +244,34 @@ export function EditorWorkspace({
                 style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
                 onClick={() => setInspectorOpen(false)}
               />
-              <div className="w-80 bg-surface">
-                <InspectorPanel />
+              <div className="h-full w-80 max-w-[calc(100vw-3rem)] bg-surface shadow-xl">
+                <InspectorPanel onClose={() => setInspectorOpen(false)} />
               </div>
             </div>
           )}
         </div>
 
-        <div className="hidden min-h-0 xl:block">
+        <div className="hidden h-full min-h-0 xl:block">
           <InspectorPanel />
         </div>
       </div>
 
-      <div className="border-t border-outline-variant bg-surface-container-low px-4 py-1 text-center text-[11px] text-on-surface-variant">
+      <div className="flex items-center justify-between gap-2 border-t border-outline-variant bg-surface-container-low px-3 py-1 text-[11px] text-on-surface-variant sm:px-4">
         <button
           type="button"
           onClick={onClosed}
-          className="m3-state min-h-9 rounded-full px-3 font-medium hover:text-on-surface"
+          className="m3-state min-h-9 shrink-0 rounded-full px-3 font-medium hover:text-on-surface"
         >
           Close editor
         </button>
-        <span className="mx-2">·</span>
-        Everything is processed locally — closing discards unsaved annotations
-        (export first).
-        <span className="mx-2">·</span>
+        <p data-testid="tool-hint" className="hidden truncate text-center md:block">
+          {TOOL_HINTS[state.tool] ??
+            'Everything is processed locally — export before closing to keep annotations.'}
+        </p>
         <button
           type="button"
           onClick={closeDocument}
-          className="m3-state min-h-9 rounded-full px-3 font-medium hover:text-on-surface"
+          className="m3-state min-h-9 shrink-0 rounded-full px-3 font-medium hover:text-on-surface"
         >
           Close document
         </button>

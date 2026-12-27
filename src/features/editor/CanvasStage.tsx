@@ -145,16 +145,33 @@ function penAnnotation(id: string, kind: InkKind, points: Point[]): Annotation {
 }
 
 function shapeAnnotation(id: string, kind: ShapeKind, start: Point, end: Point): Annotation {
-  return { id, kind, createdAt: Date.now(), ...normalizeRect(start, end) } as Annotation;
+  return {
+    id,
+    kind,
+    createdAt: Date.now(),
+    ...normalizeRect(start, end),
+    ...(kind === 'line' || kind === 'arrow'
+      ? { start: { ...start }, end: { ...end } }
+      : {}),
+  } as Annotation;
 }
 
 function withinBounds(point: Point, annotation: Annotation): boolean {
+  const padX = annotation.width < 8 ? 6 : 0;
+  const padY = annotation.height < 8 ? 6 : 0;
   return (
-    point.x >= annotation.x &&
-    point.x <= annotation.x + annotation.width &&
-    point.y >= annotation.y &&
-    point.y <= annotation.y + annotation.height
+    point.x >= annotation.x - padX &&
+    point.x <= annotation.x + annotation.width + padX &&
+    point.y >= annotation.y - padY &&
+    point.y <= annotation.y + annotation.height + padY
   );
+}
+
+function clampToPage(x: number, y: number, width: number, height: number, dims: PageDims): Point {
+  return {
+    x: Math.max(0, Math.min(x, Math.max(0, dims.width - width))),
+    y: Math.max(0, Math.min(y, Math.max(0, dims.height - height))),
+  };
 }
 
 function isEditableTarget(target: HTMLElement): boolean {
@@ -163,57 +180,60 @@ function isEditableTarget(target: HTMLElement): boolean {
 }
 
 /** Click-committed default boxes; contents are edited later by the Inspector. */
-function createClickAnnotation(tool: ToolId, point: Point): Annotation | null {
-  const base = { id: nextAnnotationId(), createdAt: Date.now(), x: point.x, y: point.y };
+function createClickAnnotation(tool: ToolId, point: Point, dims: PageDims): Annotation | null {
+  const place = (width: number, height: number) => {
+    const pos = clampToPage(point.x, point.y, width, height, dims);
+    return { id: nextAnnotationId(), createdAt: Date.now(), x: pos.x, y: pos.y, width, height };
+  };
   switch (tool) {
     case 'text':
-      return { ...base, kind: 'text', text: '', width: 120, height: 28 };
+      return { ...place(120, 28), kind: 'text', text: '' };
     case 'comment':
-      return { ...base, kind: 'comment', text: '', width: 120, height: 28 };
+      return { ...place(120, 28), kind: 'comment', text: '' };
     case 'stamp':
-      return { ...base, kind: 'stamp', text: 'APPROVED', width: 90, height: 22 };
+      return { ...place(90, 22), kind: 'stamp', text: 'APPROVED' };
     case 'link':
-      return { ...base, kind: 'link', url: 'https://', width: 120, height: 16 };
-    case 'form-text':
+      return { ...place(120, 16), kind: 'link', url: 'https://' };
+    case 'form-text': {
+      const box = place(120, 24);
       return {
-        ...base,
+        ...box,
         kind: 'form-text',
-        name: `field-${base.id.slice(0, 8)}`,
+        name: `field-${box.id.slice(0, 8)}`,
         value: '',
-        width: 120,
-        height: 24,
       };
-    case 'form-check':
+    }
+    case 'form-check': {
+      const box = place(16, 16);
       return {
-        ...base,
+        ...box,
         kind: 'form-check',
-        name: `field-${base.id.slice(0, 8)}`,
+        name: `field-${box.id.slice(0, 8)}`,
         checked: false,
-        width: 16,
-        height: 16,
       };
-    case 'form-radio':
+    }
+    case 'form-radio': {
+      const box = place(140, 52);
       return {
-        ...base,
+        ...box,
         kind: 'form-radio',
-        name: `choice-${base.id.slice(0, 8)}`,
+        name: `choice-${box.id.slice(0, 8)}`,
         options: ['Option 1', 'Option 2'],
         value: '',
-        width: 140,
-        height: 52,
       };
-    case 'form-select':
+    }
+    case 'form-select': {
+      const box = place(160, 24);
       return {
-        ...base,
+        ...box,
         kind: 'form-select',
-        name: `select-${base.id.slice(0, 8)}`,
+        name: `select-${box.id.slice(0, 8)}`,
         options: ['Option 1', 'Option 2', 'Option 3'],
         value: 'Option 1',
-        width: 160,
-        height: 24,
       };
+    }
     case 'signature':
-    case 'image':
+    case 'image': {
       // 1-click reuse: the SignatureDialog stores the picked signature in
       // localStorage ('solveran-last-signature'); attach it on commit.
       let dataUrl = '';
@@ -227,7 +247,8 @@ function createClickAnnotation(tool: ToolId, point: Point): Annotation | null {
         setError('Draw, type or upload a signature first, then click the page.');
         return null;
       }
-      return { ...base, kind: tool, dataUrl, width: 150, height: 60 };
+      return { ...place(150, 60), kind: tool, dataUrl };
+    }
     default:
       return null;
   }
@@ -328,19 +349,10 @@ function drawAnnotationOnCanvas(
       }
       case 'line':
       case 'arrow': {
-        // Same endpoint convention as exportService: (x, y+height) → (x+width, y).
-        const start = pageToScreen(
-          { x: annotation.x, y: annotation.y + annotation.height },
-          opts.dims,
-          opts.rotation,
-          opts.zoom,
-        );
-        const end = pageToScreen(
-          { x: annotation.x + annotation.width, y: annotation.y },
-          opts.dims,
-          opts.rotation,
-          opts.zoom,
-        );
+        const startPt = annotation.start ?? { x: annotation.x, y: annotation.y + annotation.height };
+        const endPt = annotation.end ?? { x: annotation.x + annotation.width, y: annotation.y };
+        const start = pageToScreen(startPt, opts.dims, opts.rotation, opts.zoom);
+        const end = pageToScreen(endPt, opts.dims, opts.rotation, opts.zoom);
         ctx.strokeStyle = cssColor(style.color, DEFAULT_INK_COLOR);
         ctx.globalAlpha = style.opacity ?? 1;
         ctx.lineWidth = strokeWidth;
@@ -348,7 +360,7 @@ function drawAnnotationOnCanvas(
         ctx.moveTo(start.x, start.y);
         ctx.lineTo(end.x, end.y);
         ctx.stroke();
-        if (annotation.kind === 'arrow') {
+        if (annotation.kind === 'arrow' && Math.hypot(end.x - start.x, end.y - start.y) > 0) {
           const angle = Math.atan2(end.y - start.y, end.x - start.x);
           const head = 10 * opts.zoom;
           for (const spread of [Math.PI * 0.85, -Math.PI * 0.85]) {
@@ -774,7 +786,7 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
     }
 
     if (CLICK_TOOLS.has(tool)) {
-      const annotation = createClickAnnotation(tool, pagePoint);
+      const annotation = createClickAnnotation(tool, pagePoint, dims);
       if (annotation) addAnnotation(pageId, annotation);
       return;
     }
@@ -808,6 +820,14 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
           x: original.x + dx,
           y: original.y + dy,
           points: original.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+        } as Annotation);
+      } else if (original.kind === 'line' || original.kind === 'arrow') {
+        setPreview({
+          ...original,
+          x: original.x + dx,
+          y: original.y + dy,
+          ...(original.start ? { start: { x: original.start.x + dx, y: original.start.y + dy } } : {}),
+          ...(original.end ? { end: { x: original.end.x + dx, y: original.end.y + dy } } : {}),
         } as Annotation);
       } else {
         setPreview({ ...original, x: original.x + dx, y: original.y + dy } as Annotation);
@@ -844,7 +864,14 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
                 y: original.y + dy,
                 points: original.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
               }
-            : { x: original.x + dx, y: original.y + dy };
+            : original.kind === 'line' || original.kind === 'arrow'
+              ? {
+                  x: original.x + dx,
+                  y: original.y + dy,
+                  ...(original.start ? { start: { x: original.start.x + dx, y: original.start.y + dy } } : {}),
+                  ...(original.end ? { end: { x: original.end.x + dx, y: original.end.y + dy } } : {}),
+                }
+              : { x: original.x + dx, y: original.y + dy };
         updateAnnotation(pageId, original.id, patch);
       }
       setPreview(null);
@@ -873,16 +900,17 @@ export function PageCanvas({ pageId, dims }: { pageId: string; dims: PageDims })
       if (!dataUrl.startsWith('data:image/')) return;
       const image = new Image();
       image.onload = () => {
-        // Keep the aspect ratio, but give tiny images a usable size.
+        // Keep the aspect ratio, give tiny images a usable size, and clamp inside page bounds.
         const width = Math.min(240, Math.max(120, image.naturalWidth || 120));
         const height =
           width * ((image.naturalHeight || 120) / (image.naturalWidth || 120));
+        const pos = clampToPage(point.x, point.y - height, width, height, dims);
         addAnnotation(pageId, {
           id: nextAnnotationId(),
           kind: 'image',
           createdAt: Date.now(),
-          x: point.x,
-          y: point.y - height,
+          x: pos.x,
+          y: pos.y,
           width,
           height,
           dataUrl,
@@ -988,42 +1016,46 @@ export function CanvasStage() {
   /** Zoom value this stage chose itself; null once the user takes over. */
   const autoZoomRef = useRef<number | null>(null);
 
-  const stageDims = ((): PageDims | null => {
-    const firstPage = document?.pages[0];
-    return firstPage ? (dimsByPageId[firstPage.id] ?? null) : null;
-  })();
+  const stageWidth = useMemo((): number => {
+    const activePage =
+      document?.pages.find((candidate) => candidate.id === state.selectedPageId) ??
+      document?.pages[0];
+    if (!activePage) return 0;
+    const rawDims = dimsByPageId[activePage.id];
+    return rawDims ? renderedSize(rawDims, activePage.rotation, 1).width : 0;
+  }, [document, state.selectedPageId, dimsByPageId]);
 
   const fitToWidth = useCallback((): void => {
     const container = containerRef.current;
-    if (!container || !stageDims || stageDims.width <= 0) return;
-    const available = container.clientWidth - 32; // p-4 padding both sides
+    if (!container || stageWidth <= 0) return;
+    const available = container.clientWidth - 32; // px-4 padding both sides
     if (available <= 0) return;
-    setZoom(available / stageDims.width);
-    // Mirror the store's clamp so "is this still our zoom?" stays exact.
-    autoZoomRef.current =
-      Math.min(4, Math.max(0.25, Math.round((available / stageDims.width) * 100) / 100));
-  }, [stageDims, setZoom]);
+    const targetZoom = Math.min(4, Math.max(0.25, Math.round((available / stageWidth) * 100) / 100));
+    autoZoomRef.current = targetZoom;
+    setZoom(targetZoom);
+  }, [stageWidth]);
 
   /**
-   * Fit-to-width. An explicit "Fit width" click always wins. Failing that, a
-   * document whose first page is wider than the viewport is fitted once when
-   * it opens — on a phone an A4 page at 100% is 595 CSS px against ~358 px of
-   * stage, so the default view used to be a cropped left corner.
+   * Fit-to-width. An explicit "Fit width" click always wins and runs once per
+   * token increment. Failing that, a document whose first page is wider than
+   * the viewport is fitted once when it opens.
    */
+  const handledFitTokenRef = useRef(fitToken);
   useEffect(() => {
-    if (!fitToken) return;
+    if (!fitToken || fitToken === handledFitTokenRef.current) return;
+    handledFitTokenRef.current = fitToken;
     fitToWidth();
   }, [fitToken, fitToWidth]);
 
   useEffect(() => {
-    if (!document || !stageDims) return;
+    if (!document || stageWidth <= 0) return;
     if (autoFittedRef.current === pagesKey) return;
     autoFittedRef.current = pagesKey;
     const container = containerRef.current;
     if (!container) return;
     const available = container.clientWidth - 32;
-    if (available > 0 && stageDims.width > available) fitToWidth();
-  }, [document, stageDims, pagesKey, fitToWidth]);
+    if (available > 0 && stageWidth > available) fitToWidth();
+  }, [document, stageWidth, pagesKey, fitToWidth]);
 
   /**
    * Keep an auto-fitted page fitting when the stage changes size (phone
@@ -1033,7 +1065,7 @@ export function CanvasStage() {
    */
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || !document || !stageDims) return;
+    if (!container || !document || stageWidth <= 0) return;
     // jsdom has no ResizeObserver; the fit pass still runs on open and on the
     // explicit button, so a missing observer only costs the resize follow-up.
     if (typeof ResizeObserver === 'undefined') return;
@@ -1046,8 +1078,8 @@ export function CanvasStage() {
         return;
       }
       const available = container.clientWidth - 32;
-      if (available <= 0 || stageDims.width <= 0) return;
-      if (stageDims.width > available) {
+      if (available <= 0 || stageWidth <= 0) return;
+      if (stageWidth > available) {
         fitToWidth();
       } else if (mine !== null) {
         autoZoomRef.current = null;
@@ -1057,7 +1089,7 @@ export function CanvasStage() {
     const observer = new ResizeObserver(handleResize);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [document, stageDims, fitToWidth, setZoom]);
+  }, [document, stageWidth, fitToWidth]);
 
   if (!document) return null;
 
@@ -1065,7 +1097,7 @@ export function CanvasStage() {
     <div
       ref={containerRef}
       data-testid="canvas-stage"
-      className="h-full overflow-auto bg-surface-container-highest p-4"
+      className="h-full overflow-auto bg-surface-container-highest px-4 pb-6 pt-16 xl:pt-4"
     >
       <div className="flex flex-col items-center gap-4">
         {document.pages.map((page) => (

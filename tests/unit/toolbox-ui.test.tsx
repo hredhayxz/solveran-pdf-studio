@@ -58,8 +58,10 @@ describe('ToolsWorkspace', () => {
   });
 
   it('honours the requested initial tool', () => {
-    render(<ToolsWorkspace initialTool="compress" />);
+    const { rerender } = render(<ToolsWorkspace initialTool="compress" />);
     expect(screen.getByRole('heading', { name: 'Compress PDF' })).toBeInTheDocument();
+    rerender(<ToolsWorkspace initialTool="pdf-to-images" />);
+    expect(screen.getByRole('heading', { name: 'PDF → Images' })).toBeInTheDocument();
   });
 
   it('switches panels from the tool rail', () => {
@@ -138,4 +140,25 @@ describe('ToolsWorkspace', () => {
     const alert = await screen.findByRole('alert', {}, { timeout: LONG });
     expect(alert).toHaveTextContent(/password/i);
   }, LONG);
+
+  it('preserves per-file passwords when reordering files in Merge PDFs', async () => {
+    render(<ToolsWorkspace initialTool="merge" />);
+    const input = screen.getByTestId('tool-file-input');
+    const a = pdfFile(await createSimplePdf(1), 'alpha.pdf');
+    const b = pdfFile(await createSimplePdf(1), 'beta.pdf');
+    fireEvent.change(input, { target: { files: [a, b] } });
+    await waitFor(() => expect(screen.getByTestId('merge-order')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByLabelText('Password for alpha.pdf'), {
+      target: { value: 'pw-alpha' },
+    });
+    fireEvent.change(screen.getByLabelText('Password for beta.pdf'), {
+      target: { value: 'pw-beta' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move alpha.pdf later' }));
+
+    expect((screen.getByLabelText('Password for alpha.pdf') as HTMLInputElement).value).toBe('pw-alpha');
+    expect((screen.getByLabelText('Password for beta.pdf') as HTMLInputElement).value).toBe('pw-beta');
+  });
 });

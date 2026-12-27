@@ -92,56 +92,78 @@ const HISTORY_LIMIT = 100;
 let undoStack: EditorPage[][] = [];
 let redoStack: EditorPage[][] = [];
 
+function cloneAnnotation(annotation: Annotation): Annotation {
+  const base = {
+    ...annotation,
+    style: annotation.style ? { ...annotation.style } : undefined,
+  };
+  if (base.kind === 'pen' || base.kind === 'highlighter') {
+    return { ...base, points: base.points.map((p) => ({ ...p })) };
+  }
+  if (base.kind === 'line' || base.kind === 'arrow') {
+    return {
+      ...base,
+      ...(base.start ? { start: { ...base.start } } : {}),
+      ...(base.end ? { end: { ...base.end } } : {}),
+    };
+  }
+  if (base.kind === 'form-radio' || base.kind === 'form-select') {
+    return {
+      ...base,
+      ...(base.options ? { options: [...base.options] } : {}),
+    };
+  }
+  return base;
+}
+
 function snapshotPages(): EditorPage[] {
   return state.document
     ? state.document.pages.map((page) => ({
         ...page,
-        annotations: page.annotations.map((annotation) => ({
-          ...annotation,
-          style: annotation.style ? { ...annotation.style } : undefined,
-          ...(annotation.kind === 'pen' || annotation.kind === 'highlighter'
-            ? { points: [...annotation.points] }
-            : {}),
-        })),
+        annotations: page.annotations.map(cloneAnnotation),
       }))
     : [];
 }
 
-function pushHistory(): void {
+function recordHistory(): void {
   if (!state.document) return;
   undoStack.push(snapshotPages());
   if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
   redoStack = [];
-  setState({ canUndo: true, canRedo: false });
+}
+
+function commitPages(pages: EditorPage[], patch: Partial<EditorState> = {}): void {
+  if (!state.document) return;
+  setState({
+    ...patch,
+    canUndo: undoStack.length > 0,
+    canRedo: redoStack.length > 0,
+    document: {
+      ...state.document,
+      pages,
+      pageCount: pages.length,
+    },
+  });
 }
 
 function restorePages(pages: EditorPage[]): void {
   if (!state.document) return;
-  state.document.pages = pages;
   const validSelection = pages.some((page) => page.id === state.selectedPageId)
     ? state.selectedPageId
     : (pages[0]?.id ?? null);
-  setState({ selectedPageId: validSelection, selectedAnnotationId: null });
+  commitPages(pages, { selectedPageId: validSelection, selectedAnnotationId: null });
 }
 
 export function undo(): void {
   if (!state.document || undoStack.length === 0) return;
   redoStack.push(snapshotPages());
   restorePages(undoStack.pop()!);
-  setState({
-    canUndo: undoStack.length > 0,
-    canRedo: true,
-  });
 }
 
 export function redo(): void {
   if (!state.document || redoStack.length === 0) return;
   undoStack.push(snapshotPages());
   restorePages(redoStack.pop()!);
-  setState({
-    canUndo: true,
-    canRedo: redoStack.length > 0,
-  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -271,6 +293,7 @@ export function selectAnnotation(annotationId: string | null): void {
 
 export function setZoom(zoom: number): void {
   const clamped = Math.min(4, Math.max(0.25, Math.round(zoom * 100) / 100));
+  if (clamped === state.zoom) return;
   setState({ zoom: clamped });
 }
 
@@ -302,14 +325,13 @@ export function setFlattenForm(flatten: boolean): void {
 
 export function addAnnotation(pageId: string, annotation: Annotation): void {
   if (!state.document) return;
-  pushHistory();
+  recordHistory();
   const pages = state.document.pages.map((page) =>
     page.id === pageId
       ? { ...page, annotations: [...page.annotations, annotation] }
       : page,
   );
-  state.document.pages = pages;
-  setState({ selectedAnnotationId: annotation.id });
+  commitPages(pages, { selectedAnnotationId: annotation.id });
 }
 
 /**
@@ -319,20 +341,20 @@ export function addAnnotation(pageId: string, annotation: Annotation): void {
  */
 export function addAnnotations(pageId: string, annotations: Annotation[]): void {
   if (!state.document || annotations.length === 0) return;
-  pushHistory();
+  recordHistory();
   const pages = state.document.pages.map((page) =>
     page.id === pageId
       ? { ...page, annotations: [...page.annotations, ...annotations] }
       : page,
   );
-  state.document.pages = pages;
-  setState({ selectedAnnotationId: annotations[annotations.length - 1]!.id });
+  commitPages(pages, { selectedAnnotationId: annotations[annotations.length - 1]!.id });
 }
 
 export function updateAnnotation(pageId: string, annotationId: string, patch: Partial<Annotation>): void {
   if (!state.document) return;
-  pushHistory();
+  recordHistory();
   applyAnnotationUpdate(pageId, annotationId, patch);
+  setState({ canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 });
 }
 
 /** Live keystroke updates: mutate without flooding the undo history. */
@@ -384,14 +406,16 @@ function applyAnnotationUpdate(pageId: string, annotationId: string, patch: Part
 
 export function removeAnnotation(pageId: string, annotationId: string): void {
   if (!state.document) return;
-  pushHistory();
+  recordHistory();
   const pages = state.document.pages.map((page) =>
     page.id === pageId
       ? { ...page, annotations: page.annotations.filter((a) => a.id !== annotationId) }
       : page,
   );
-  state.document.pages = pages;
-  if (state.selectedAnnotationId === annotationId) setState({ selectedAnnotationId: null });
+  commitPages(
+    pages,
+    state.selectedAnnotationId === annotationId ? { selectedAnnotationId: null } : {},
+  );
 }
 
 export function getAnnotationsFor(pageId: string): Annotation[] {
@@ -404,25 +428,23 @@ export function getAnnotationsFor(pageId: string): Annotation[] {
 
 export function rotatePage(pageId: string, delta: 90 | -90 | 180 | 270): void {
   if (!state.document) return;
-  pushHistory();
+  recordHistory();
   const pages = state.document.pages.map((page) =>
     page.id === pageId
       ? { ...page, rotation: normalizeRotation(page.rotation + delta) }
       : page,
   );
-  state.document.pages = pages;
-  emit();
+  commitPages(pages);
 }
 
 export function rotateAllPages(delta: 90 | -90 | 180 | 270): void {
   if (!state.document) return;
-  pushHistory();
+  recordHistory();
   const pages = state.document.pages.map((page) => ({
     ...page,
     rotation: normalizeRotation(page.rotation + delta),
   }));
-  state.document.pages = pages;
-  emit();
+  commitPages(pages);
 }
 
 export function deletePage(pageId: string): void {
@@ -431,41 +453,37 @@ export function deletePage(pageId: string): void {
     setState({ error: 'Cannot delete the last remaining page.' });
     return;
   }
-  pushHistory();
+  recordHistory();
   const index = state.document.pages.findIndex((page) => page.id === pageId);
   const pages = state.document.pages.filter((page) => page.id !== pageId);
-  state.document.pages = pages;
-  state.document.pageCount = pages.length;
   const nextSelection = pages[Math.min(index, pages.length - 1)]?.id ?? null;
-  setState({ selectedPageId: nextSelection, selectedAnnotationId: null });
+  commitPages(pages, { selectedPageId: nextSelection, selectedAnnotationId: null });
 }
 
 export function duplicatePage(pageId: string): void {
   if (!state.document) return;
-  pushHistory();
   const index = state.document.pages.findIndex((page) => page.id === pageId);
   if (index === -1) return;
+  recordHistory();
   const source = state.document.pages[index]!;
   const copy: EditorPage = {
     ...source,
     id: nextPageId(),
-    // Fresh ids: a derived id collides when the same page is duplicated
-    // twice, and selection/delete are keyed by annotation id across pages.
+    // Fresh ids + deep-cloned style/points: a derived id collides when the same
+    // page is duplicated twice, and selection/delete are keyed by annotation id.
     annotations: source.annotations.map((annotation) => ({
-      ...annotation,
+      ...cloneAnnotation(annotation),
       id: nextAnnotationId(),
     })),
   };
   const pages = [...state.document.pages];
   pages.splice(index + 1, 0, copy);
-  state.document.pages = pages;
-  state.document.pageCount = pages.length;
-  setState({ selectedPageId: copy.id });
+  commitPages(pages, { selectedPageId: copy.id });
 }
 
 export function insertBlankPage(afterPageId: string | null): void {
   if (!state.document) return;
-  pushHistory();
+  recordHistory();
   const index = afterPageId
     ? state.document.pages.findIndex((page) => page.id === afterPageId) + 1
     : state.document.pages.length;
@@ -477,9 +495,7 @@ export function insertBlankPage(afterPageId: string | null): void {
   };
   const pages = [...state.document.pages];
   pages.splice(Math.min(index, pages.length), 0, blank);
-  state.document.pages = pages;
-  state.document.pageCount = pages.length;
-  setState({ selectedPageId: blank.id });
+  commitPages(pages, { selectedPageId: blank.id });
 }
 
 export function movePage(fromIndex: number, toIndex: number): void {
@@ -494,12 +510,11 @@ export function movePage(fromIndex: number, toIndex: number): void {
   ) {
     return;
   }
-  pushHistory();
+  recordHistory();
   const pages = [...state.document.pages];
   const [moved] = pages.splice(fromIndex, 1);
   pages.splice(toIndex, 0, moved!);
-  state.document.pages = pages;
-  emit();
+  commitPages(pages);
 }
 
 /** Append every page of `bytes` after `afterPageId` (null = end). */
@@ -515,7 +530,7 @@ export async function insertPagesFromFile(
   }
   // The document may have been closed while the parse was in flight.
   if (!state.document) return;
-  pushHistory();
+  recordHistory();
   const docIndex = insertedSources.length;
   insertedSources.push(bytes);
   const imported: EditorPage[] = Array.from({ length: info.pageCount }, (_, pageIndex) => ({
@@ -529,9 +544,7 @@ export async function insertPagesFromFile(
     : state.document.pages.length;
   const pages = [...state.document.pages];
   pages.splice(Math.min(insertAt, pages.length), 0, ...imported);
-  state.document.pages = pages;
-  state.document.pageCount = pages.length;
-  setState({ selectedPageId: imported[0]?.id ?? null });
+  commitPages(pages, { selectedPageId: imported[0]?.id ?? null });
 }
 
 /* ------------------------------------------------------------------ */

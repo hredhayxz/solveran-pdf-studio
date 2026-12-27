@@ -74,17 +74,24 @@ export function ToolSelect<T extends string>({
 }) {
   return (
     <ToolField label={label} {...(hint ? { hint } : {})}>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value as T)}
-        className={INPUT_CLASS}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <div className="relative">
+        <select
+          value={value}
+          onChange={(event) => onChange(event.target.value as T)}
+          className={`${INPUT_CLASS} w-full appearance-none pr-9`}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <Icon
+          name="chevron-down"
+          size={18}
+          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant"
+        />
+      </div>
     </ToolField>
   );
 }
@@ -106,7 +113,7 @@ export function ToolToggle({
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--md-sys-color-primary)]"
+        className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--md-sys-primary)]"
       />
       <span className="flex flex-col">
         <span className="text-sm text-on-surface">{label}</span>
@@ -192,9 +199,12 @@ export function ToolAlert({ children }: { children: ReactNode }) {
 }
 
 export interface PickedFile {
+  id?: string;
   name: string;
   bytes: Uint8Array;
 }
+
+let pickedFileSequence = 0;
 
 /**
  * Multi-file picker with drag & drop. Reads every file into bytes eagerly so
@@ -225,6 +235,7 @@ export function FilePicker({
     try {
       const picked = await Promise.all(
         Array.from(list).map(async (file) => ({
+          id: `picked-${++pickedFileSequence}`,
           name: file.name,
           bytes: new Uint8Array(await file.arrayBuffer()),
         })),
@@ -294,24 +305,22 @@ export function FilePicker({
       />
       {files.length > 0 && (
         <ul className="flex flex-col gap-1" data-testid="tool-file-list">
-          {files.map((file) => (
+          {files.map((file, index) => (
             <li
-              key={file.name}
+              key={file.id ?? `${file.name}-${index}`}
               className="flex items-center justify-between gap-2 rounded-md bg-surface-container px-3 py-2 text-xs"
             >
               <span className="truncate text-on-surface">{file.name}</span>
               <span className="flex shrink-0 items-center gap-2 text-on-surface-variant">
                 {formatBytes(file.bytes.length)}
-                {multiple && (
-                  <button
-                    type="button"
-                    aria-label={`Remove ${file.name}`}
-                    onClick={() => onFiles(files.filter((entry) => entry !== file))}
-                    className="m3-state flex h-7 w-7 items-center justify-center rounded-full"
-                  >
-                    <Icon name="close" size={14} />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => onFiles(files.filter((entry) => entry !== file))}
+                  className="m3-state flex h-7 w-7 items-center justify-center rounded-full"
+                >
+                  <Icon name="close" size={14} />
+                </button>
               </span>
             </li>
           ))}

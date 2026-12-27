@@ -59,7 +59,7 @@ export function HeroVisual() {
           </div>
 
           {/* Scan pass */}
-          <div className="animate-scan-pass pointer-events-none absolute inset-x-5 top-16 h-16 rounded-lg bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklab,var(--md-sys-color-primary)_22%,transparent),transparent)]" />
+          <div className="animate-scan-pass pointer-events-none absolute inset-x-5 top-16 h-16 rounded-lg bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklab,var(--md-sys-primary)_22%,transparent),transparent)]" />
         </div>
 
         {/* Floating capability chips */}

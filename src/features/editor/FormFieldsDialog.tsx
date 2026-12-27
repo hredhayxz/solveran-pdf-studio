@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Icon } from '../../components/icons';
 import { setFlattenForm, setFormValue, useEditor } from './store';
 import type { PdfFormField } from './pdfFormFields';
@@ -14,6 +14,17 @@ import type { PdfFormField } from './pdfFormFields';
 
 export function FormFieldsDialog({ onClose }: { onClose: () => void }) {
   const { formFields, formValues, flattenForm } = useEditor();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const byPage = useMemo(() => {
     const pages = new Map<number, PdfFormField[]>();
@@ -45,9 +56,13 @@ export function FormFieldsDialog({ onClose }: { onClose: () => void }) {
       aria-modal="true"
       aria-label="Form fields"
       data-testid="form-fields-dialog"
+      onClick={onClose}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-6"
     >
-      <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-outline-variant bg-surface sm:rounded-2xl">
+      <div
+        onClick={(event) => event.stopPropagation()}
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-2xl border border-outline-variant bg-surface sm:rounded-2xl"
+      >
         <header className="flex items-center gap-3 border-b border-outline-variant bg-surface-container-low px-5 py-4">
           <Icon name="tool-form-text" size={20} />
           <div className="min-w-0">
@@ -97,7 +112,7 @@ export function FormFieldsDialog({ onClose }: { onClose: () => void }) {
                           checked={value === true}
                           disabled={field.readOnly}
                           onChange={(event) => setFormValue(field.name, event.target.checked)}
-                          className="h-5 w-5 accent-[var(--md-sys-color-primary)]"
+                          className="h-5 w-5 accent-[var(--md-sys-primary)]"
                         />
                         <span className="text-sm">{field.name}</span>
                       </label>
@@ -174,7 +189,7 @@ export function FormFieldsDialog({ onClose }: { onClose: () => void }) {
               type="checkbox"
               checked={flattenForm}
               onChange={(event) => setFlattenForm(event.target.checked)}
-              className="h-4 w-4 accent-[var(--md-sys-color-primary)]"
+              className="h-4 w-4 accent-[var(--md-sys-primary)]"
             />
             Flatten form on export
           </label>

@@ -72,7 +72,7 @@ export default function App() {
     <AppLazyMotion>
       <div className="flex min-h-screen flex-col bg-surface text-on-surface">
         <header className="app-bar sticky top-0 z-40 border-b border-outline-variant bg-surface-container-low">
-          <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
             <a
               href={view === 'landing' ? '#top' : undefined}
               onClick={(event) => {
@@ -81,9 +81,9 @@ export default function App() {
                   closeWorkspace();
                 }
               }}
-              className="m3-state flex min-h-11 min-w-0 items-center gap-3 rounded-full py-1 pl-1 pr-4"
+              className="m3-state flex min-h-11 min-w-0 items-center gap-2.5 rounded-full py-1 pl-1 pr-3 sm:gap-3 sm:pr-4"
             >
-              <Logo size={40} className="shrink-0" />
+              <Logo size={38} className="shrink-0" />
               <span className="truncate text-base font-semibold tracking-tight sm:text-lg">
                 Solveran <span className="text-primary">PDF Studio</span>
               </span>
@@ -93,9 +93,11 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openToolbox()}
-                  className="m3-state hidden min-h-11 items-center gap-2 rounded-full border border-outline-variant px-4 text-sm font-medium text-on-surface-variant sm:inline-flex"
+                  title="Open Toolbox"
+                  className="m3-state inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-outline-variant px-3 text-sm font-medium text-on-surface-variant sm:px-4"
                 >
-                  <Icon name="properties" size={18} /> Toolbox
+                  <Icon name="properties" size={18} />
+                  <span className="sr-only sm:not-sr-only">Toolbox</span>
                 </button>
               )}
               <InstallAppButton />
@@ -141,7 +143,7 @@ export default function App() {
           </Suspense>
         )}
 
-        {view === 'landing' && <Footer onOpenToolbox={() => openToolbox()} />}
+        {view === 'landing' && <Footer onOpenToolbox={openToolbox} />}
       </div>
     </AppLazyMotion>
   );
