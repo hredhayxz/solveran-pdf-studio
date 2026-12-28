@@ -1,0 +1,509 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "voiceUsed": "bn-BD-NabanitaNeural",
+  "voiceRate": "+3%",
+  "totalFrames": 3252,
+  "totalDurationSec": 108.4,
+  "scenes": [
+    {
+      "index": 1,
+      "id": "scene-01",
+      "title": "Hook & Brand Intro",
+      "audioFile": "audio/scene-01.wav",
+      "measuredAudioSec": 12.4098,
+      "durationInFrames": 373,
+      "durationSec": 12.4333,
+      "startFrame": 0,
+      "endFrame": 373,
+      "startSec": 0.0,
+      "endSec": 12.4333,
+      "clauses": [
+        {
+          "id": "s01-c01",
+          "subtitle": "অফিসের গোপন চুক্তিপত্র বা জরুরি PDF এডিট করতে গিয়ে",
+          "tts": "অফিসের গোপন চুক্তিপত্র, বা জরুরি পিডিএফ এডিট করতে গিয়ে,",
+          "localStartSec": 0.35,
+          "localEndSec": 3.6817,
+          "durationSec": 3.3317
+        },
+        {
+          "id": "s01-c02",
+          "subtitle": "এখনো কি অন্যের অচেনা সার্ভারে ফাইল আপলোড করছেন?",
+          "tts": "এখনো কি অন্যের অচেনা সার্ভারে ফাইল আপলোড করছেন?",
+          "localStartSec": 3.8817,
+          "localEndSec": 6.5113,
+          "durationSec": 2.6297
+        },
+        {
+          "id": "s01-c03",
+          "subtitle": "পরিচিত হোন Solveran PDF Studio-র সাথে —\n১০০% প্রাইভেট ও আধুনিক PDF স্টুডিও।",
+          "tts": "পরিচিত হোন সলভারান পিডিএফ স্টুডিওর সাথে, একশো শতাংশ প্রাইভেট ও আধুনিক পিডিএফ স্টুডিও।",
+          "localStartSec": 6.7113,
+          "localEndSec": 11.9598,
+          "durationSec": 5.2484
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "id": "scene-02",
+      "title": "Zero Upload Architecture",
+      "audioFile": "audio/scene-02.wav",
+      "measuredAudioSec": 11.8083,
+      "durationInFrames": 355,
+      "durationSec": 11.8333,
+      "startFrame": 373,
+      "endFrame": 728,
+      "startSec": 12.4333,
+      "endSec": 24.2667,
+      "clauses": [
+        {
+          "id": "s02-c01",
+          "subtitle": "এখানে কোনো ক্লাউড আপলোড বা ব্যাকএন্ড সার্ভার নেই।",
+          "tts": "এখানে কোনো ক্লাউড আপলোড বা ব্যাকএন্ড সার্ভার নেই।",
+          "localStartSec": 0.28,
+          "localEndSec": 2.6429,
+          "durationSec": 2.3629
+        },
+        {
+          "id": "s02-c02",
+          "subtitle": "আধুনিক WebAssembly প্রযুক্তিতে প্রতিটি PDF প্রসেস হয়\nসরাসরি আপনার নিজের Browser-এ।",
+          "tts": "আধুনিক ওয়েব অ্যাসেম্বলি প্রযুক্তিতে, প্রতিটি পিডিএফ প্রসেস হয় সরাসরি আপনার নিজের ব্রাউজারে।",
+          "localStartSec": 2.8429,
+          "localEndSec": 7.7962,
+          "durationSec": 4.9533
+        },
+        {
+          "id": "s02-c03",
+          "subtitle": "তাই আপনার ফাইলের এক বাইট ডেটাও\nকখনো ডিভাইসের বাইরে যায় না।",
+          "tts": "তাই আপনার ফাইলের এক বাইট ডেটাও, কখনো ডিভাইসের বাইরে যায় না।",
+          "localStartSec": 7.9962,
+          "localEndSec": 11.3883,
+          "durationSec": 3.392
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "id": "scene-03",
+      "title": "Inline PDF Editing & Annotations",
+      "audioFile": "audio/scene-03.wav",
+      "measuredAudioSec": 19.2838,
+      "durationInFrames": 579,
+      "durationSec": 19.3,
+      "startFrame": 728,
+      "endFrame": 1307,
+      "startSec": 24.2667,
+      "endSec": 43.5667,
+      "clauses": [
+        {
+          "id": "s03-c01",
+          "subtitle": "হোমপেজে যেকোনো PDF ড্রপ করলেই\nমুহূর্তে খুলে যাবে পূর্ণাঙ্গ ভিজ্যুয়াল এডিটর।",
+          "tts": "হোমপেজে যেকোনো পিডিএফ ড্রপ করলেই, মুহূর্তে খুলে যাবে পূর্ণাঙ্গ ভিজ্যুয়াল এডিটর।",
+          "localStartSec": 0.3,
+          "localEndSec": 4.5113,
+          "durationSec": 4.2113
+        },
+        {
+          "id": "s03-c02",
+          "subtitle": "পেজের যেকোনো লেখায় ক্লিক করে ফন্ট ও রঙ ঠিক রেখে\nসরাসরি টেক্সট এডিট করুন।",
+          "tts": "পেজের যেকোনো লেখায় ক্লিক করে, ফন্ট ও রঙ ঠিক রেখে সরাসরি টেক্সট এডিট করুন।",
+          "localStartSec": 4.7313,
+          "localEndSec": 8.9147,
+          "durationSec": 4.1834
+        },
+        {
+          "id": "s03-c03",
+          "subtitle": "জরুরি লাইন হাইলাইট করা, বক্স বা তীরচিহ্ন আঁকা,\nকিংবা নতুন ছবি বসানো যায় অনায়াসে।",
+          "tts": "জরুরি লাইন হাইলাইট করা, বক্স বা তীরচিহ্ন আঁকা, কিংবা নতুন ছবি বসানো যায় অনায়াসে।",
+          "localStartSec": 9.1347,
+          "localEndSec": 14.217,
+          "durationSec": 5.0823
+        },
+        {
+          "id": "s03-c04",
+          "subtitle": "সাথে আনলিমিটেড Undo ও Redo থাকায়\nপ্রতিটি পরিবর্তন থাকে আপনার পূর্ণ নিয়ন্ত্রণে।",
+          "tts": "সাথে আনলিমিটেড আনডু ও রিডু থাকায়, প্রতিটি পরিবর্তন থাকে আপনার পূর্ণ নিয়ন্ত্রণে।",
+          "localStartSec": 14.437,
+          "localEndSec": 18.8338,
+          "durationSec": 4.3968
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "id": "scene-04",
+      "title": "Digital Signature & Official Stamps",
+      "audioFile": "audio/scene-04.wav",
+      "measuredAudioSec": 14.1536,
+      "durationInFrames": 425,
+      "durationSec": 14.1667,
+      "startFrame": 1307,
+      "endFrame": 1732,
+      "startSec": 43.5667,
+      "endSec": 57.7333,
+      "clauses": [
+        {
+          "id": "s04-c01",
+          "subtitle": "ডকুমেন্টে সই করতে মাউস বা টাচ দিয়েই তৈরি করুন\nআপনার নিজস্ব ডিজিটাল সিগনেচার।",
+          "tts": "ডকুমেন্টে সই করতে, মাউস বা টাচ দিয়েই তৈরি করুন আপনার নিজস্ব ডিজিটাল সিগনেচার।",
+          "localStartSec": 0.3,
+          "localEndSec": 4.7528,
+          "durationSec": 4.4528
+        },
+        {
+          "id": "s04-c02",
+          "subtitle": "একবার সেভ করলেই Browser-এই সুরক্ষিত থাকে,\nপরেরবার যেকোনো ফাইলে বসে এক ক্লিকেই।",
+          "tts": "একবার সেভ করলেই ব্রাউজারেই সুরক্ষিত থাকে, পরেরবার যেকোনো ফাইলে বসে এক ক্লিকেই।",
+          "localStartSec": 4.9728,
+          "localEndSec": 9.4966,
+          "durationSec": 4.5238
+        },
+        {
+          "id": "s04-c03",
+          "subtitle": "পাশাপাশি এক ক্লিকেই বসিয়ে দিন\nAPPROVED বা CONFIDENTIAL অফিশিয়াল স্ট্যাম্প।",
+          "tts": "পাশাপাশি এক ক্লিকেই বসিয়ে দিন, Approved বা কনফিডেনশিয়াল অফিশিয়াল স্ট্যাম্প।",
+          "localStartSec": 9.7166,
+          "localEndSec": 13.7036,
+          "durationSec": 3.987
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "id": "scene-05",
+      "title": "True Redaction & AcroForm Filling",
+      "audioFile": "audio/scene-05.wav",
+      "measuredAudioSec": 13.6366,
+      "durationInFrames": 410,
+      "durationSec": 13.6667,
+      "startFrame": 1732,
+      "endFrame": 2142,
+      "startSec": 57.7333,
+      "endSec": 71.4,
+      "clauses": [
+        {
+          "id": "s05-c01",
+          "subtitle": "সংবেদনশীল তথ্য ঢাকতে রয়েছে True Redaction সুবিধা।",
+          "tts": "সংবেদনশীল তথ্য ঢাকতে রয়েছে ট্রু রিডাকশন সুবিধা।",
+          "localStartSec": 0.3,
+          "localEndSec": 3.1085,
+          "durationSec": 2.8085
+        },
+        {
+          "id": "s05-c02",
+          "subtitle": "এটি শুধু কালো বক্স আঁকে না — এক্সপোর্টের সময়\nভেতরের মূল টেক্সট লেয়ারও স্থায়ীভাবে মুছে দেয়।",
+          "tts": "এটি শুধু কালো বক্স আঁকে না, এক্সপোর্টের সময় ভেতরের মূল টেক্সট লেয়ারও স্থায়ীভাবে মুছে দেয়।",
+          "localStartSec": 3.3285,
+          "localEndSec": 8.2458,
+          "durationSec": 4.9173
+        },
+        {
+          "id": "s05-c03",
+          "subtitle": "পাশাপাশি যেকোনো ইন্টারঅ্যাক্টিভ PDF ফর্ম\nসহজেই পূরণ ও ফ্ল্যাটেন করা যায় নিমেষেই।",
+          "tts": "পাশাপাশি যেকোনো ইন্টারঅ্যাক্টিভ পিডিএফ ফর্ম, সহজেই পূরণ ও ফ্ল্যাটেন করা যায় নিমেষেই।",
+          "localStartSec": 8.4658,
+          "localEndSec": 13.1866,
+          "durationSec": 4.7208
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "id": "scene-06",
+      "title": "11-Tool Quick Toolbox & Bengali OCR",
+      "audioFile": "audio/scene-06.wav",
+      "measuredAudioSec": 21.8729,
+      "durationInFrames": 657,
+      "durationSec": 21.9,
+      "startFrame": 2142,
+      "endFrame": 2799,
+      "startSec": 71.4,
+      "endSec": 93.3,
+      "clauses": [
+        {
+          "id": "s06-c01",
+          "subtitle": "এডিটর ছাড়াও কুইক টুলবক্সে রয়েছে ১১টি শক্তিশালী PDF টুল।",
+          "tts": "এডিটর ছাড়াও, কুইক টুলবক্সে রয়েছে এগারোটি শক্তিশালী পিডিএফ টুল।",
+          "localStartSec": 0.28,
+          "localEndSec": 3.9362,
+          "durationSec": 3.6562
+        },
+        {
+          "id": "s06-c02",
+          "subtitle": "AES-256 Password দিয়ে ফাইল লক ও আনলক,\nকিংবা একাধিক ফাইল Merge ও Split করুন সহজেই।",
+          "tts": "এ ই এস টু ফিফটি সিক্স পাসওয়ার্ড দিয়ে ফাইল লক ও আনলক, কিংবা একাধিক ফাইল মার্জ ও স্প্লিট করুন সহজেই।",
+          "localStartSec": 4.1162,
+          "localEndSec": 10.1161,
+          "durationSec": 5.9999
+        },
+        {
+          "id": "s06-c03",
+          "subtitle": "PDF Compress করে কমিয়ে আনুন ফাইলের সাইজ,\nআর রূপান্তর করুন PDF থেকে ছবি বা ছবি থেকে PDF।",
+          "tts": "পিডিএফ কমপ্রেস করে কমিয়ে আনুন ফাইলের সাইজ, আর রূপান্তর করুন পিডিএফ থেকে ছবি বা ছবি থেকে পিডিএফ।",
+          "localStartSec": 10.2961,
+          "localEndSec": 15.9249,
+          "durationSec": 5.6288
+        },
+        {
+          "id": "s06-c04",
+          "subtitle": "এমনকি বাংলা সাপোর্টসহ ক্লায়েন্ট-সাইড OCR দিয়ে\nস্ক্যান ফাইলকেও বানিয়ে ফেলুন সার্চেবল PDF।",
+          "tts": "এমনকি বাংলা সাপোর্টসহ ক্লায়েন্ট সাইড ওসিআর দিয়ে, স্ক্যান ফাইলকেও বানিয়ে ফেলুন সার্চেবল পিডিএফ।",
+          "localStartSec": 16.1049,
+          "localEndSec": 21.4529,
+          "durationSec": 5.348
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "id": "scene-07",
+      "title": "Offline PWA, Dark Mode & Outro CTA",
+      "audioFile": "audio/scene-07.wav",
+      "measuredAudioSec": 15.0931,
+      "durationInFrames": 453,
+      "durationSec": 15.1,
+      "startFrame": 2799,
+      "endFrame": 3252,
+      "startSec": 93.3,
+      "endSec": 108.4,
+      "clauses": [
+        {
+          "id": "s07-c01",
+          "subtitle": "চোখের আরামের জন্য রয়েছে প্রিমিয়াম Dark Mode,\nআর এক ক্লিকেই তাৎক্ষণিক PDF এক্সপোর্ট।",
+          "tts": "চোখের আরামের জন্য রয়েছে প্রিমিয়াম ডার্ক মোড, আর এক ক্লিকেই তাৎক্ষণিক পিডিএফ এক্সপোর্ট।",
+          "localStartSec": 0.28,
+          "localEndSec": 4.9673,
+          "durationSec": 4.6873
+        },
+        {
+          "id": "s07-c02",
+          "subtitle": "Offline PWA হিসেবে ইনস্টল করলে ইন্টারনেট ছাড়াও চলে সবসময়।",
+          "tts": "অফলাইন পি ডব্লিউ এ হিসেবে ইনস্টল করলে, ইন্টারনেট ছাড়াও চলে সবসময়।",
+          "localStartSec": 5.1673,
+          "localEndSec": 9.004,
+          "durationSec": 3.8367
+        },
+        {
+          "id": "s07-c03",
+          "subtitle": "সম্পূর্ণ ফ্রি, কোনো সাইন-আপ নেই —\nআজই ভিজিট করুন pdf.solveran.com",
+          "tts": "সম্পূর্ণ ফ্রি, কোনো সাইন আপ নেই। আজই ভিজিট করুন, পিডিএফ ডট সলভারান ডট কম।",
+          "localStartSec": 9.204,
+          "localEndSec": 14.3931,
+          "durationSec": 5.1891
+        }
+      ]
+    }
+  ],
+  "subtitles": [
+    {
+      "id": "s01-c01",
+      "sceneId": "scene-01",
+      "text": "অফিসের গোপন চুক্তিপত্র বা জরুরি PDF এডিট করতে গিয়ে",
+      "startSec": 0.35,
+      "endSec": 3.782,
+      "startFrame": 10,
+      "endFrame": 113
+    },
+    {
+      "id": "s01-c02",
+      "sceneId": "scene-01",
+      "text": "এখনো কি অন্যের অচেনা সার্ভারে ফাইল আপলোড করছেন?",
+      "startSec": 3.882,
+      "endSec": 6.611,
+      "startFrame": 116,
+      "endFrame": 198
+    },
+    {
+      "id": "s01-c03",
+      "sceneId": "scene-01",
+      "text": "পরিচিত হোন Solveran PDF Studio-র সাথে —\n১০০% প্রাইভেট ও আধুনিক PDF স্টুডিও।",
+      "startSec": 6.711,
+      "endSec": 12.06,
+      "startFrame": 201,
+      "endFrame": 362
+    },
+    {
+      "id": "s02-c01",
+      "sceneId": "scene-02",
+      "text": "এখানে কোনো ক্লাউড আপলোড বা ব্যাকএন্ড সার্ভার নেই।",
+      "startSec": 12.713,
+      "endSec": 15.176,
+      "startFrame": 381,
+      "endFrame": 455
+    },
+    {
+      "id": "s02-c02",
+      "sceneId": "scene-02",
+      "text": "আধুনিক WebAssembly প্রযুক্তিতে প্রতিটি PDF প্রসেস হয়\nসরাসরি আপনার নিজের Browser-এ।",
+      "startSec": 15.276,
+      "endSec": 20.33,
+      "startFrame": 458,
+      "endFrame": 610
+    },
+    {
+      "id": "s02-c03",
+      "sceneId": "scene-02",
+      "text": "তাই আপনার ফাইলের এক বাইট ডেটাও\nকখনো ডিভাইসের বাইরে যায় না।",
+      "startSec": 20.43,
+      "endSec": 23.922,
+      "startFrame": 613,
+      "endFrame": 718
+    },
+    {
+      "id": "s03-c01",
+      "sceneId": "scene-03",
+      "text": "হোমপেজে যেকোনো PDF ড্রপ করলেই\nমুহূর্তে খুলে যাবে পূর্ণাঙ্গ ভিজ্যুয়াল এডিটর।",
+      "startSec": 24.567,
+      "endSec": 28.878,
+      "startFrame": 737,
+      "endFrame": 866
+    },
+    {
+      "id": "s03-c02",
+      "sceneId": "scene-03",
+      "text": "পেজের যেকোনো লেখায় ক্লিক করে ফন্ট ও রঙ ঠিক রেখে\nসরাসরি টেক্সট এডিট করুন।",
+      "startSec": 28.998,
+      "endSec": 33.281,
+      "startFrame": 870,
+      "endFrame": 998
+    },
+    {
+      "id": "s03-c03",
+      "sceneId": "scene-03",
+      "text": "জরুরি লাইন হাইলাইট করা, বক্স বা তীরচিহ্ন আঁকা,\nকিংবা নতুন ছবি বসানো যায় অনায়াসে।",
+      "startSec": 33.401,
+      "endSec": 38.584,
+      "startFrame": 1002,
+      "endFrame": 1158
+    },
+    {
+      "id": "s03-c04",
+      "sceneId": "scene-03",
+      "text": "সাথে আনলিমিটেড Undo ও Redo থাকায়\nপ্রতিটি পরিবর্তন থাকে আপনার পূর্ণ নিয়ন্ত্রণে।",
+      "startSec": 38.704,
+      "endSec": 43.2,
+      "startFrame": 1161,
+      "endFrame": 1296
+    },
+    {
+      "id": "s04-c01",
+      "sceneId": "scene-04",
+      "text": "ডকুমেন্টে সই করতে মাউস বা টাচ দিয়েই তৈরি করুন\nআপনার নিজস্ব ডিজিটাল সিগনেচার।",
+      "startSec": 43.867,
+      "endSec": 48.419,
+      "startFrame": 1316,
+      "endFrame": 1453
+    },
+    {
+      "id": "s04-c02",
+      "sceneId": "scene-04",
+      "text": "একবার সেভ করলেই Browser-এই সুরক্ষিত থাকে,\nপরেরবার যেকোনো ফাইলে বসে এক ক্লিকেই।",
+      "startSec": 48.539,
+      "endSec": 53.163,
+      "startFrame": 1456,
+      "endFrame": 1595
+    },
+    {
+      "id": "s04-c03",
+      "sceneId": "scene-04",
+      "text": "পাশাপাশি এক ক্লিকেই বসিয়ে দিন\nAPPROVED বা CONFIDENTIAL অফিশিয়াল স্ট্যাম্প।",
+      "startSec": 53.283,
+      "endSec": 57.37,
+      "startFrame": 1598,
+      "endFrame": 1721
+    },
+    {
+      "id": "s05-c01",
+      "sceneId": "scene-05",
+      "text": "সংবেদনশীল তথ্য ঢাকতে রয়েছে True Redaction সুবিধা।",
+      "startSec": 58.033,
+      "endSec": 60.942,
+      "startFrame": 1741,
+      "endFrame": 1828
+    },
+    {
+      "id": "s05-c02",
+      "sceneId": "scene-05",
+      "text": "এটি শুধু কালো বক্স আঁকে না — এক্সপোর্টের সময়\nভেতরের মূল টেক্সট লেয়ারও স্থায়ীভাবে মুছে দেয়।",
+      "startSec": 61.062,
+      "endSec": 66.079,
+      "startFrame": 1832,
+      "endFrame": 1982
+    },
+    {
+      "id": "s05-c03",
+      "sceneId": "scene-05",
+      "text": "পাশাপাশি যেকোনো ইন্টারঅ্যাক্টিভ PDF ফর্ম\nসহজেই পূরণ ও ফ্ল্যাটেন করা যায় নিমেষেই।",
+      "startSec": 66.199,
+      "endSec": 71.02,
+      "startFrame": 1986,
+      "endFrame": 2131
+    },
+    {
+      "id": "s06-c01",
+      "sceneId": "scene-06",
+      "text": "এডিটর ছাড়াও কুইক টুলবক্সে রয়েছে ১১টি শক্তিশালী PDF টুল।",
+      "startSec": 71.68,
+      "endSec": 75.436,
+      "startFrame": 2150,
+      "endFrame": 2263
+    },
+    {
+      "id": "s06-c02",
+      "sceneId": "scene-06",
+      "text": "AES-256 Password দিয়ে ফাইল লক ও আনলক,\nকিংবা একাধিক ফাইল Merge ও Split করুন সহজেই।",
+      "startSec": 75.516,
+      "endSec": 81.616,
+      "startFrame": 2265,
+      "endFrame": 2448
+    },
+    {
+      "id": "s06-c03",
+      "sceneId": "scene-06",
+      "text": "PDF Compress করে কমিয়ে আনুন ফাইলের সাইজ,\nআর রূপান্তর করুন PDF থেকে ছবি বা ছবি থেকে PDF।",
+      "startSec": 81.696,
+      "endSec": 87.425,
+      "startFrame": 2451,
+      "endFrame": 2623
+    },
+    {
+      "id": "s06-c04",
+      "sceneId": "scene-06",
+      "text": "এমনকি বাংলা সাপোর্টসহ ক্লায়েন্ট-সাইড OCR দিয়ে\nস্ক্যান ফাইলকেও বানিয়ে ফেলুন সার্চেবল PDF।",
+      "startSec": 87.505,
+      "endSec": 92.953,
+      "startFrame": 2625,
+      "endFrame": 2789
+    },
+    {
+      "id": "s07-c01",
+      "sceneId": "scene-07",
+      "text": "চোখের আরামের জন্য রয়েছে প্রিমিয়াম Dark Mode,\nআর এক ক্লিকেই তাৎক্ষণিক PDF এক্সপোর্ট।",
+      "startSec": 93.58,
+      "endSec": 98.367,
+      "startFrame": 2807,
+      "endFrame": 2951
+    },
+    {
+      "id": "s07-c02",
+      "sceneId": "scene-07",
+      "text": "Offline PWA হিসেবে ইনস্টল করলে ইন্টারনেট ছাড়াও চলে সবসময়।",
+      "startSec": 98.467,
+      "endSec": 102.404,
+      "startFrame": 2954,
+      "endFrame": 3072
+    },
+    {
+      "id": "s07-c03",
+      "sceneId": "scene-07",
+      "text": "সম্পূর্ণ ফ্রি, কোনো সাইন-আপ নেই —\nআজই ভিজিট করুন pdf.solveran.com",
+      "startSec": 102.504,
+      "endSec": 107.793,
+      "startFrame": 3075,
+      "endFrame": 3234
+    }
+  ]
+}

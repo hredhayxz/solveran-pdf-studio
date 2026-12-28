@@ -1,0 +1,24 @@
+{
+  "name": "solveran-pdf-studio-video",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:fixtures": "node scripts/make-demo-fixtures.mjs",
+    "record": "node scripts/record-scenes.mjs",
+    "render": "npx remotion render src/index.ts SolveranBanglaExplainer out/raw-render.mp4 --codec=h264 --crf=18 --pixel-format=yuv420p --audio-codec=aac --audio-bitrate=192k"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.286",
+    "@remotion/renderer": "4.0.286",
+    "@remotion/transitions": "4.0.286",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.286"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "typescript": "5.8.2"
+  }
+}

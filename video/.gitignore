@@ -1,0 +1,14 @@
+# Dependencies & virtualenvs
+node_modules/
+.venv/
+
+# Intermediate raw captures & clause TTS caches
+raw-recordings/
+public/audio/clauses/
+public/fonts/KohinoorBangla.ttc
+
+# Intermediate pre-loudnorm render & scratch frames
+out/raw-render.mp4
+out/clip-previews/
+out/qa-frames/precheck-*.png
+out/qa-frames/qa-step-*.png
