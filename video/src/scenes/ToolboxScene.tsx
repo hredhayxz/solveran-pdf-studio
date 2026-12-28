@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sequence, useCurrentFrame, useVideoConfig } from 'remotion';
+import timelineData from '../data/timeline.json';
 import { BrowserShowcase } from '../components/BrowserShowcase';
 import { FeatureGridBento } from '../components/FeatureGridBento';
 import { SceneTransitions } from '../components/SceneTransitions';
@@ -19,8 +20,18 @@ export const ToolboxScene: React.FC<{
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const segAEnd = Math.round(durationInFrames * 0.465);
-  const segB1End = Math.round(durationInFrames * 0.732);
+  const s6 = timelineData.scenes[5];
+  const c3StartSec = s6?.clauses[2]?.localStartSec ?? 10.0;
+  const c4StartSec = s6?.clauses[3]?.localStartSec ?? 15.8;
+  // +6 frames compensation for TransitionSeries lead-in
+  const segAEnd = Math.min(
+    durationInFrames - 180,
+    Math.max(120, Math.round(c3StartSec * fps) + 6),
+  );
+  const segB1End = Math.min(
+    durationInFrames - 90,
+    Math.max(segAEnd + 60, Math.round(c4StartSec * fps) + 6),
+  );
 
   const segAFrames = segAEnd;
   const segB1Frames = segB1End - segAEnd;

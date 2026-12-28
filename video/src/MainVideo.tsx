@@ -13,7 +13,7 @@ import { BrandOutro } from './components/BrandOutro';
 import { BengaliSubtitleBar } from './components/BengaliSubtitleBar';
 import { AudioMix } from './components/AudioMix';
 
-export const OUTRO_HOLD_FRAMES = 75; // +2.50s graceful hold on final URL CTA (total = 111.20s)
+export const OUTRO_HOLD_FRAMES = 57; // +1.90s graceful hold on final URL CTA (117.03s + 1.90s = 118.93s <= 120s)
 export const TRANSITION_FRAMES = 12; // 12-frame cross-fade centered on inter-scene breath pauses
 export const MASTER_TOTAL_FRAMES = timelineData.totalFrames + OUTRO_HOLD_FRAMES;
 

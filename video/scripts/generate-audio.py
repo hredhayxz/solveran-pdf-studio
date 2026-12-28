@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """
-Generates broadcast-ready Bangladeshi Bengali neural voiceover per scene and clause,
-measures exact durations via FFprobe, and outputs:
-  - video/public/audio/scene-01.wav .. scene-07.wav (48 kHz, 16-bit PCM mono/stereo WAV)
-  - video/src/data/narration-script.json (full script + measured timings)
-  - video/src/data/timeline.json (frame-accurate scene & subtitle timeline @ 30 FPS)
-  - video/out/solveran-pdf-studio-bangla-explainer.srt (burned-in + standalone SRT)
+Generates warm, human-sounding Bangladeshi Bengali MALE voiceover (bn-BD-PradeepNeural)
+by synthesizing each scene as ONE continuous conversational paragraph (preserving natural
+inter-sentence breath, prosody, and Dhaka spoken cadence), aligning 2-line subtitles via
+exact WordBoundary events, and applying a studio condenser-mic EQ & dynamics chain.
+
+Outputs:
+  - video/public/audio/scene-01.wav .. scene-07.wav (48 kHz, 16-bit PCM stereo WAV)
+  - video/src/data/narration-script.json
+  - video/src/data/timeline.json (frame-accurate @ 30 FPS)
+  - video/out/solveran-pdf-studio-bangla-explainer.srt
 """
 
 import asyncio
@@ -20,198 +24,193 @@ import edge_tts
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO_DIR = ROOT / "public" / "audio"
-RAW_CLAUSE_DIR = AUDIO_DIR / "clauses"
+RAW_CACHE_DIR = AUDIO_DIR / "clauses"
 DATA_DIR = ROOT / "src" / "data"
 OUT_DIR = ROOT / "out"
 
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-RAW_CLAUSE_DIR.mkdir(parents=True, exist_ok=True)
+RAW_CACHE_DIR.mkdir(parents=True, exist_ok=True)
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 FPS = 30
 SAMPLE_RATE = 48000
 
-PRIMARY_VOICE = "bn-BD-NabanitaNeural"
-FALLBACK_VOICE = "bn-BD-PradeepNeural"
-VOICE_RATE = "+3%"
+PRIMARY_VOICE = "bn-BD-PradeepNeural"
+VOICE_RATE = "+15%"
+VOICE_PITCH = "-1Hz"
 
+# Authentic, conversational Bangladeshi spoken Bangla (smart Dhaka tech-creator tone,
+# avoiding stiff bookish AI-translated phrases).
 SCENES = [
     {
         "id": "scene-01",
         "title": "Hook & Brand Intro",
-        "lead_in": 0.35,
-        "pause_between": 0.20,
-        "tail_out": 0.45,
+        "lead_in": 0.22,
+        "tail_out": 0.36,
         "clauses": [
             {
                 "id": "s01-c01",
-                "subtitle": "অফিসের গোপন চুক্তিপত্র বা জরুরি PDF এডিট করতে গিয়ে",
-                "tts": "অফিসের গোপন চুক্তিপত্র, বা জরুরি পিডিএফ এডিট করতে গিয়ে,",
+                "subtitle": "অফিসের জরুরি ডকুমেন্ট বা পার্সোনাল PDF এডিট করার সময়,\nআমরা অনেকেই ফাইলটা অচেনা সাইটে আপলোড করে দেই।",
+                "tts": "অফিসের জরুরি ডকুমেন্ট বা পার্সোনাল পিডিএফ এডিট করার সময়, আমরা অনেকেই ফাইলটা অচেনা সাইটে আপলোড করে দেই।",
             },
             {
                 "id": "s01-c02",
-                "subtitle": "এখনো কি অন্যের অচেনা সার্ভারে ফাইল আপলোড করছেন?",
-                "tts": "এখনো কি অন্যের অচেনা সার্ভারে ফাইল আপলোড করছেন?",
+                "subtitle": "কিন্তু ভেবে দেখেছেন কি —\nআপনার প্রাইভেট ফাইলটা আসলেই নিরাপদ থাকছে তো?",
+                "tts": "কিন্তু ভেবে দেখেছেন কি, আপনার প্রাইভেট ফাইলটা আসলেই নিরাপদ থাকছে তো?",
             },
             {
                 "id": "s01-c03",
-                "subtitle": "পরিচিত হোন Solveran PDF Studio-র সাথে —\n১০০% প্রাইভেট ও আধুনিক PDF স্টুডিও।",
-                "tts": "পরিচিত হোন সলভারান পিডিএফ স্টুডিওর সাথে, একশো শতাংশ প্রাইভেট ও আধুনিক পিডিএফ স্টুডিও।",
+                "subtitle": "এই সমস্যারই স্মার্ট সমাধান নিয়ে এসেছে\nSolveran PDF Studio — ১০০% প্রাইভেট ও নিরাপদ।",
+                "tts": "এই সমস্যারই স্মার্ট সমাধান নিয়ে এসেছে Solveran পিডিএফ স্টুডিও, একশো ভাগ প্রাইভেট ও নিরাপদ।",
             },
         ],
     },
     {
         "id": "scene-02",
         "title": "Zero Upload Architecture",
-        "lead_in": 0.28,
-        "pause_between": 0.20,
-        "tail_out": 0.42,
+        "lead_in": 0.20,
+        "tail_out": 0.34,
         "clauses": [
             {
                 "id": "s02-c01",
-                "subtitle": "এখানে কোনো ক্লাউড আপলোড বা ব্যাকএন্ড সার্ভার নেই।",
-                "tts": "এখানে কোনো ক্লাউড আপলোড বা ব্যাকএন্ড সার্ভার নেই।",
+                "subtitle": "এটার সবচেয়ে বড় বিশেষত্ব হলো —\nএখানে কোনো ক্লাউড আপলোড বা ব্যাকএন্ড সার্ভারই নেই।",
+                "tts": "এটার সবচেয়ে বড় বিশেষত্ব হলো, এখানে কোনো ক্লাউড আপলোড বা ব্যাকএন্ড সার্ভারই নেই।",
             },
             {
                 "id": "s02-c02",
-                "subtitle": "আধুনিক WebAssembly প্রযুক্তিতে প্রতিটি PDF প্রসেস হয়\nসরাসরি আপনার নিজের Browser-এ।",
-                "tts": "আধুনিক ওয়েব অ্যাসেম্বলি প্রযুক্তিতে, প্রতিটি পিডিএফ প্রসেস হয় সরাসরি আপনার নিজের ব্রাউজারে।",
+                "subtitle": "আধুনিক WebAssembly প্রযুক্তিতে আপনার পুরো PDF প্রসেস হয়\nসরাসরি আপনার নিজের Browser-এর ভেতরেই।",
+                "tts": "আধুনিক ওয়েব অ্যাসেম্বলি প্রযুক্তিতে আপনার পুরো পিডিএফ প্রসেস হয় সরাসরি আপনার নিজের ব্রাউজারের ভেতরেই।",
             },
             {
                 "id": "s02-c03",
-                "subtitle": "তাই আপনার ফাইলের এক বাইট ডেটাও\nকখনো ডিভাইসের বাইরে যায় না।",
-                "tts": "তাই আপনার ফাইলের এক বাইট ডেটাও, কখনো ডিভাইসের বাইরে যায় না।",
+                "subtitle": "মানে ফাইল আপনার ডিভাইস থেকে কোথাও যাচ্ছে না —\nশতভাগ প্রাইভেসি গ্যারান্টেড।",
+                "tts": "মানে ফাইল আপনার ডিভাইস থেকে কোথাও যাচ্ছে না, শতভাগ প্রাইভেসি গ্যারান্টেড।",
             },
         ],
     },
     {
         "id": "scene-03",
         "title": "Inline PDF Editing & Annotations",
-        "lead_in": 0.30,
-        "pause_between": 0.22,
-        "tail_out": 0.45,
+        "lead_in": 0.20,
+        "tail_out": 0.34,
         "clauses": [
             {
                 "id": "s03-c01",
-                "subtitle": "হোমপেজে যেকোনো PDF ড্রপ করলেই\nমুহূর্তে খুলে যাবে পূর্ণাঙ্গ ভিজ্যুয়াল এডিটর।",
-                "tts": "হোমপেজে যেকোনো পিডিএফ ড্রপ করলেই, মুহূর্তে খুলে যাবে পূর্ণাঙ্গ ভিজ্যুয়াল এডিটর।",
+                "subtitle": "হোমপেজে যেকোনো PDF ড্রপ করলেই\nসাথে সাথে খুলে যাবে ফুল ভিজ্যুয়াল এডিটর।",
+                "tts": "হোমপেজে যেকোনো পিডিএফ ড্রপ করলেই সাথে সাথে খুলে যাবে ফুল ভিজ্যুয়াল এডিটর।",
             },
             {
                 "id": "s03-c02",
-                "subtitle": "পেজের যেকোনো লেখায় ক্লিক করে ফন্ট ও রঙ ঠিক রেখে\nসরাসরি টেক্সট এডিট করুন।",
-                "tts": "পেজের যেকোনো লেখায় ক্লিক করে, ফন্ট ও রঙ ঠিক রেখে সরাসরি টেক্সট এডিট করুন।",
+                "subtitle": "পেজের যেকোনো লেখার ওপর ক্লিক করে ফন্ট আর কালার ঠিক রেখেই\nসরাসরি টেক্সট চেঞ্জ করতে পারবেন।",
+                "tts": "পেজের যেকোনো লেখার ওপর ক্লিক করে ফন্ট আর কালার ঠিক রেখেই সরাসরি টেক্সট চেঞ্জ করতে পারবেন।",
             },
             {
                 "id": "s03-c03",
-                "subtitle": "জরুরি লাইন হাইলাইট করা, বক্স বা তীরচিহ্ন আঁকা,\nকিংবা নতুন ছবি বসানো যায় অনায়াসে।",
-                "tts": "জরুরি লাইন হাইলাইট করা, বক্স বা তীরচিহ্ন আঁকা, কিংবা নতুন ছবি বসানো যায় অনায়াসে।",
+                "subtitle": "দরকারি লাইন হাইলাইট করা, বক্স বা তীরচিহ্ন আঁকা,\nকিংবা ছবি বসানো — সবই করা যায় খুব স্মুথলি।",
+                "tts": "দরকারি লাইন হাইলাইট করা, বক্স বা তীরচিহ্ন আঁকা, কিংবা ছবি বসানো, সবই করা যায় খুব স্মুথলি।",
             },
             {
                 "id": "s03-c04",
-                "subtitle": "সাথে আনলিমিটেড Undo ও Redo থাকায়\nপ্রতিটি পরিবর্তন থাকে আপনার পূর্ণ নিয়ন্ত্রণে।",
-                "tts": "সাথে আনলিমিটেড আনডু ও রিডু থাকায়, প্রতিটি পরিবর্তন থাকে আপনার পূর্ণ নিয়ন্ত্রণে।",
+                "subtitle": "আর ভুল হলে আনলিমিটেড Undo ও Redo তো থাকছেই।",
+                "tts": "আর ভুল হলে আনলিমিটেড আনডু ও রিডু তো থাকছেই।",
             },
         ],
     },
     {
         "id": "scene-04",
         "title": "Digital Signature & Official Stamps",
-        "lead_in": 0.30,
-        "pause_between": 0.22,
-        "tail_out": 0.45,
+        "lead_in": 0.20,
+        "tail_out": 0.34,
         "clauses": [
             {
                 "id": "s04-c01",
-                "subtitle": "ডকুমেন্টে সই করতে মাউস বা টাচ দিয়েই তৈরি করুন\nআপনার নিজস্ব ডিজিটাল সিগনেচার।",
-                "tts": "ডকুমেন্টে সই করতে, মাউস বা টাচ দিয়েই তৈরি করুন আপনার নিজস্ব ডিজিটাল সিগনেচার।",
+                "subtitle": "ডকুমেন্টে সাইন করা লাগবে? মাউস বা টাচ দিয়ে একবার\nনিজের ডিজিটাল সিগনেচার এঁকে সেভ করে রাখুন।",
+                "tts": "ডকুমেন্টে সাইন করা লাগবে? মাউস বা টাচ দিয়ে একবার নিজের ডিজিটাল সিগনেচার এঁকে সেভ করে রাখুন।",
             },
             {
                 "id": "s04-c02",
-                "subtitle": "একবার সেভ করলেই Browser-এই সুরক্ষিত থাকে,\nপরেরবার যেকোনো ফাইলে বসে এক ক্লিকেই।",
-                "tts": "একবার সেভ করলেই ব্রাউজারেই সুরক্ষিত থাকে, পরেরবার যেকোনো ফাইলে বসে এক ক্লিকেই।",
+                "subtitle": "এটা আপনার Browser-এই সেভ থাকবে —\nপরেরবার এক ক্লিকেই যেকোনো ফাইলে বসাতে পারবেন।",
+                "tts": "এটা আপনার ব্রাউজারেই সেভ থাকবে, পরেরবার এক ক্লিকেই যেকোনো ফাইলে বসাতে পারবেন।",
             },
             {
                 "id": "s04-c03",
-                "subtitle": "পাশাপাশি এক ক্লিকেই বসিয়ে দিন\nAPPROVED বা CONFIDENTIAL অফিশিয়াল স্ট্যাম্প।",
-                "tts": "পাশাপাশি এক ক্লিকেই বসিয়ে দিন, Approved বা কনফিডেনশিয়াল অফিশিয়াল স্ট্যাম্প।",
+                "subtitle": "সাথে এক ক্লিকেই বসিয়ে দিতে পারবেন\nAPPROVED বা CONFIDENTIAL অফিশিয়াল স্ট্যাম্প।",
+                "tts": "সাথে এক ক্লিকেই বসিয়ে দিতে পারবেন অ্যাপ্রুভড বা কনফিডেনশিয়াল অফিশিয়াল স্ট্যাম্প।",
             },
         ],
     },
     {
         "id": "scene-05",
         "title": "True Redaction & AcroForm Filling",
-        "lead_in": 0.30,
-        "pause_between": 0.22,
-        "tail_out": 0.45,
+        "lead_in": 0.20,
+        "tail_out": 0.34,
         "clauses": [
             {
                 "id": "s05-c01",
-                "subtitle": "সংবেদনশীল তথ্য ঢাকতে রয়েছে True Redaction সুবিধা।",
-                "tts": "সংবেদনশীল তথ্য ঢাকতে রয়েছে ট্রু রিডাকশন সুবিধা।",
+                "subtitle": "ফাইলের কোনো গোপন তথ্য পুরোপুরি মুছে ফেলতে চাইলে\nরয়েছে True Redaction সুবিধা।",
+                "tts": "ফাইলের কোনো গোপন তথ্য পুরোপুরি মুছে ফেলতে চাইলে রয়েছে ট্রু রিডাকশন সুবিধা।",
             },
             {
                 "id": "s05-c02",
-                "subtitle": "এটি শুধু কালো বক্স আঁকে না — এক্সপোর্টের সময়\nভেতরের মূল টেক্সট লেয়ারও স্থায়ীভাবে মুছে দেয়।",
-                "tts": "এটি শুধু কালো বক্স আঁকে না, এক্সপোর্টের সময় ভেতরের মূল টেক্সট লেয়ারও স্থায়ীভাবে মুছে দেয়।",
+                "subtitle": "এটা শুধু ওপরে কালো বক্স আঁকে না — এক্সপোর্ট করার সময়\nভেতরের আসল লেখাটাও চিরতরে মুছে দেয়।",
+                "tts": "এটা শুধু ওপরে কালো বক্স আঁকে না, এক্সপোর্ট করার সময় ভেতরের আসল লেখাটাও চিরতরে মুছে দেয়।",
             },
             {
                 "id": "s05-c03",
-                "subtitle": "পাশাপাশি যেকোনো ইন্টারঅ্যাক্টিভ PDF ফর্ম\nসহজেই পূরণ ও ফ্ল্যাটেন করা যায় নিমেষেই।",
-                "tts": "পাশাপাশি যেকোনো ইন্টারঅ্যাক্টিভ পিডিএফ ফর্ম, সহজেই পূরণ ও ফ্ল্যাটেন করা যায় নিমেষেই।",
+                "subtitle": "পাশাপাশি যেকোনো ইন্টারঅ্যাক্টিভ PDF ফর্মও\nএখানে বসেই পূরণ আর ফ্ল্যাটেন করে নিতে পারবেন।",
+                "tts": "পাশাপাশি যেকোনো ইন্টারঅ্যাক্টিভ পিডিএফ ফর্মও এখানে বসেই পূরণ আর ফ্ল্যাটেন করে নিতে পারবেন।",
             },
         ],
     },
     {
         "id": "scene-06",
         "title": "11-Tool Quick Toolbox & Bengali OCR",
-        "lead_in": 0.28,
-        "pause_between": 0.18,
-        "tail_out": 0.42,
+        "lead_in": 0.20,
+        "tail_out": 0.34,
         "clauses": [
             {
                 "id": "s06-c01",
-                "subtitle": "এডিটর ছাড়াও কুইক টুলবক্সে রয়েছে ১১টি শক্তিশালী PDF টুল।",
-                "tts": "এডিটর ছাড়াও, কুইক টুলবক্সে রয়েছে এগারোটি শক্তিশালী পিডিএফ টুল।",
+                "subtitle": "শুধু এডিটর না, কুইক টুলবক্সে পাবেন\nপ্রতিদিনের দরকারি ১১টা আলাদা PDF টুল।",
+                "tts": "শুধু এডিটর না, কুইক টুলবক্সে পাবেন প্রতিদিনের দরকারি এগারোটা আলাদা পিডিএফ টুল।",
             },
             {
                 "id": "s06-c02",
-                "subtitle": "AES-256 Password দিয়ে ফাইল লক ও আনলক,\nকিংবা একাধিক ফাইল Merge ও Split করুন সহজেই।",
-                "tts": "এ ই এস টু ফিফটি সিক্স পাসওয়ার্ড দিয়ে ফাইল লক ও আনলক, কিংবা একাধিক ফাইল মার্জ ও স্প্লিট করুন সহজেই।",
+                "subtitle": "AES-256 Password দিয়ে ফাইল লক বা আনলক,\nআর একাধিক PDF একসাথে Merge বা Split হবে মুহূর্তেই।",
+                "tts": "এ ই এস টু ফিফটি সিক্স পাসওয়ার্ড দিয়ে ফাইল লক বা আনলক, আর একাধিক পিডিএফ একসাথে মার্জ বা স্প্লিট হবে মুহূর্তেই।",
             },
             {
                 "id": "s06-c03",
-                "subtitle": "PDF Compress করে কমিয়ে আনুন ফাইলের সাইজ,\nআর রূপান্তর করুন PDF থেকে ছবি বা ছবি থেকে PDF।",
-                "tts": "পিডিএফ কমপ্রেস করে কমিয়ে আনুন ফাইলের সাইজ, আর রূপান্তর করুন পিডিএফ থেকে ছবি বা ছবি থেকে পিডিএফ।",
+                "subtitle": "বড় ফাইল Compress করে সাইজ ছোট করার পাশাপাশি\nPDF থেকে ছবি কিংবা ছবি থেকে PDF বানান সহজেই।",
+                "tts": "বড় ফাইল কমপ্রেস করে সাইজ ছোট করার পাশাপাশি পিডিএফ থেকে ছবি কিংবা ছবি থেকে পিডিএফ বানান সহজেই।",
             },
             {
                 "id": "s06-c04",
-                "subtitle": "এমনকি বাংলা সাপোর্টসহ ক্লায়েন্ট-সাইড OCR দিয়ে\nস্ক্যান ফাইলকেও বানিয়ে ফেলুন সার্চেবল PDF।",
-                "tts": "এমনকি বাংলা সাপোর্টসহ ক্লায়েন্ট সাইড ওসিআর দিয়ে, স্ক্যান ফাইলকেও বানিয়ে ফেলুন সার্চেবল পিডিএফ।",
+                "subtitle": "এমনকি বাংলা সাপোর্টসহ ক্লায়েন্ট-সাইড OCR দিয়ে\nস্ক্যান করা ফাইলকেও বানিয়ে ফেলুন সার্চেবল PDF।",
+                "tts": "এমনকি বাংলা সাপোর্টসহ ক্লায়েন্ট সাইড ওসিআর দিয়ে স্ক্যান করা ফাইলকেও বানিয়ে ফেলুন সার্চেবল পিডিএফ।",
             },
         ],
     },
     {
         "id": "scene-07",
         "title": "Offline PWA, Dark Mode & Outro CTA",
-        "lead_in": 0.28,
-        "pause_between": 0.20,
-        "tail_out": 0.70,
+        "lead_in": 0.20,
+        "tail_out": 0.55,
         "clauses": [
             {
                 "id": "s07-c01",
-                "subtitle": "চোখের আরামের জন্য রয়েছে প্রিমিয়াম Dark Mode,\nআর এক ক্লিকেই তাৎক্ষণিক PDF এক্সপোর্ট।",
-                "tts": "চোখের আরামের জন্য রয়েছে প্রিমিয়াম ডার্ক মোড, আর এক ক্লিকেই তাৎক্ষণিক পিডিএফ এক্সপোর্ট।",
+                "subtitle": "রাতের বেলা কাজের সুবিধার জন্য আছে প্রিমিয়াম Dark Mode,\nআর কাজ শেষে এক ক্লিকেই ফাইল এক্সপোর্ট।",
+                "tts": "রাতের বেলা কাজের সুবিধার জন্য আছে প্রিমিয়াম ডার্ক মোড, আর কাজ শেষে এক ক্লিকেই ফাইল এক্সপোর্ট।",
             },
             {
                 "id": "s07-c02",
-                "subtitle": "Offline PWA হিসেবে ইনস্টল করলে ইন্টারনেট ছাড়াও চলে সবসময়।",
-                "tts": "অফলাইন পি ডব্লিউ এ হিসেবে ইনস্টল করলে, ইন্টারনেট ছাড়াও চলে সবসময়।",
+                "subtitle": "Offline PWA হিসেবে ইনস্টল করে নিলে\nইন্টারনেট ছাড়াও যেকোনো সময় কাজ করবে।",
+                "tts": "অফলাইন পি ডব্লিউ এ হিসেবে ইনস্টল করে নিলে ইন্টারনেট ছাড়াও যেকোনো সময় কাজ করবে।",
             },
             {
                 "id": "s07-c03",
-                "subtitle": "সম্পূর্ণ ফ্রি, কোনো সাইন-আপ নেই —\nআজই ভিজিট করুন pdf.solveran.com",
-                "tts": "সম্পূর্ণ ফ্রি, কোনো সাইন আপ নেই। আজই ভিজিট করুন, পিডিএফ ডট সলভারান ডট কম।",
+                "subtitle": "সম্পূর্ণ ফ্রি, কোনো সাইন-আপের ঝামেলা নেই —\nআজই ট্রাই করুন pdf.solveran.com",
+                "tts": "সম্পূর্ণ ফ্রি, কোনো সাইন আপের ঝামেলা নেই। আজই ট্রাই করুন পিডিএফ ডট Solveran ডট কম।",
             },
         ],
     },
@@ -235,34 +234,80 @@ def ffprobe_duration(path: Path) -> float:
     return float(out)
 
 
-async def synth_clause(text: str, mp3_out: Path, voice: str, rate: str) -> None:
-    digest = hashlib.sha256(f"{voice}|{rate}|{text}".encode("utf-8")).hexdigest()[:12]
-    cached_mp3 = RAW_CLAUSE_DIR / f"cache_{digest}.mp3"
-    if cached_mp3.exists() and cached_mp3.stat().st_size > 400:
-        mp3_out.write_bytes(cached_mp3.read_bytes())
-        return
+async def synth_scene_paragraph(
+    paragraph_text: str, voice: str, rate: str, pitch: str
+) -> tuple[Path, list[dict]]:
+    digest = hashlib.sha256(
+        f"v2|{voice}|{rate}|{pitch}|{paragraph_text}".encode("utf-8")
+    ).hexdigest()[:14]
+    cached_mp3 = RAW_CACHE_DIR / f"scene_para_{digest}.mp3"
+    cached_json = RAW_CACHE_DIR / f"scene_para_{digest}.json"
+
+    if cached_mp3.exists() and cached_mp3.stat().st_size > 1000 and cached_json.exists():
+        words = json.loads(cached_json.read_text(encoding="utf-8"))
+        return cached_mp3, words
 
     last_err = None
-    for attempt in range(1, 6):
+    for attempt in range(1, 7):
         try:
-            await asyncio.sleep(0.42 * attempt if attempt > 1 else 0.35)
-            comm = edge_tts.Communicate(text, voice=voice, rate=rate)
-            await comm.save(str(cached_mp3))
-            if cached_mp3.exists() and cached_mp3.stat().st_size > 400:
-                mp3_out.write_bytes(cached_mp3.read_bytes())
-                return
+            await asyncio.sleep(0.6 * attempt)
+            comm = edge_tts.Communicate(
+                paragraph_text,
+                voice=voice,
+                rate=rate,
+                pitch=pitch,
+                boundary="WordBoundary",
+            )
+            audio_buf = bytearray()
+            words: list[dict] = []
+            async for chunk in comm.stream():
+                if chunk["type"] == "audio":
+                    audio_buf.extend(chunk["data"])
+                elif chunk["type"] == "WordBoundary":
+                    words.append(
+                        {
+                            "offsetSec": chunk["offset"] / 1e7,
+                            "durationSec": chunk["duration"] / 1e7,
+                            "text": chunk["text"],
+                        }
+                    )
+            if len(audio_buf) > 1000:
+                cached_mp3.write_bytes(bytes(audio_buf))
+                cached_json.write_text(
+                    json.dumps(words, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                return cached_mp3, words
         except Exception as exc:
             last_err = exc
-            print(f"    [retry {attempt}/5] edge-tts transient close: {exc}", file=sys.stderr)
-            await asyncio.sleep(1.5 * attempt)
-    raise RuntimeError(f"Failed to synthesize clause after 5 attempts: {last_err}")
+            print(f"    [retry {attempt}/6] edge-tts transient close: {exc}", file=sys.stderr)
+            await asyncio.sleep(1.8 * attempt)
+
+    raise RuntimeError(f"Failed to synthesize paragraph after 6 attempts: {last_err}")
 
 
-def trim_and_normalize_clause(mp3_in: Path, wav_out: Path) -> float:
+def process_studio_vocal_wav(mp3_in: Path, wav_out: Path, lead_in: float, tail_out: float) -> float:
     """
-    Trims Edge-TTS leading/trailing silence cleanly and converts to 48 kHz 16-bit stereo WAV
-    with subtle 18ms fade-in/out so stitched pauses have zero clicks.
+    Applies a studio condenser-mic vocal warmth & de-harshing chain without chopping
+    natural word decay, adding smooth lead-in and tail-out room silence.
     """
+    delay_ms = max(0, int(round(lead_in * 1000)))
+    af_chain = (
+        # Gentle trim of only dead leading encoder padding (> -52dB), preserving natural breath
+        "silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB,"
+        "areverse,silenceremove=start_periods=1:start_duration=0.01:start_threshold=-52dB,areverse,"
+        # Studio condenser EQ: clean sub-75Hz, warm 175Hz male chest resonance,
+        # tame 3.6kHz & 6.8kHz neural vocoder metallic buzz, gentle 10.5kHz air
+        "highpass=f=75,"
+        "equalizer=f=175:t=q:w=1.1:g=2.4,"
+        "equalizer=f=3600:t=q:w=1.6:g=-2.3,"
+        "equalizer=f=6800:t=q:w=1.5:g=-1.3,"
+        "equalizer=f=10500:t=q:w=0.9:g=1.1,"
+        # Smooth optical-style broadcast vocal compression
+        "acompressor=threshold=-20dB:ratio=2.1:attack=18:release=190:makeup=1.45,"
+        "afade=t=in:st=0:d=0.02,"
+        f"adelay={delay_ms}|{delay_ms},"
+        f"apad=pad_dur={tail_out:.3f}"
+    )
     subprocess.run(
         [
             "ffmpeg",
@@ -272,9 +317,7 @@ def trim_and_normalize_clause(mp3_in: Path, wav_out: Path) -> float:
             "-i",
             str(mp3_in),
             "-af",
-            "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB,"
-            "areverse,silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB,areverse,"
-            "afade=t=in:st=0:d=0.015",
+            af_chain,
             "-ar",
             str(SAMPLE_RATE),
             "-ac",
@@ -288,55 +331,62 @@ def trim_and_normalize_clause(mp3_in: Path, wav_out: Path) -> float:
     return ffprobe_duration(wav_out)
 
 
-def make_silence(wav_out: Path, duration_sec: float) -> None:
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            f"anullsrc=r={SAMPLE_RATE}:cl=stereo",
-            "-t",
-            f"{duration_sec:.4f}",
-            "-c:a",
-            "pcm_s16le",
-            str(wav_out),
-        ],
-        check=True,
-    )
+def align_clauses_to_words(
+    clauses: list[dict], words: list[dict], lead_in: float, speech_dur: float
+) -> list[dict]:
+    """
+    Maps each clause's character span in the joined scene paragraph to the exact
+    WordBoundary timestamps emitted by edge-tts.
+    """
+    joined = ""
+    spans: list[tuple[int, int]] = []
+    for i, c in enumerate(clauses):
+        if i > 0:
+            joined += " "
+        start_c = len(joined)
+        joined += c["tts"]
+        spans.append((start_c, len(joined)))
 
+    first_raw_offset = words[0]["offsetSec"] if words else 0.0
 
-def concat_wavs(inputs: list[Path], wav_out: Path) -> float:
-    filter_inputs = []
-    for p in inputs:
-        filter_inputs.extend(["-i", str(p)])
-    n = len(inputs)
-    stream_refs = "".join(f"[{i}:a]" for i in range(n))
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-v",
-            "error",
-            *filter_inputs,
-            "-filter_complex",
-            f"{stream_refs}concat=n={n}:v=0:a=1[outa]",
-            "-map",
-            "[outa]",
-            "-ar",
-            str(SAMPLE_RATE),
-            "-ac",
-            "2",
-            "-c:a",
-            "pcm_s16le",
-            str(wav_out),
-        ],
-        check=True,
-    )
-    return ffprobe_duration(wav_out)
+    # Map every WordBoundary event to its exact character position in `joined`
+    cursor = 0
+    mapped_words = []
+    for w in words:
+        token = w["text"]
+        pos = joined.find(token, cursor)
+        if pos == -1:
+            pos = cursor
+        else:
+            cursor = pos + len(token)
+        rel_start = max(0.0, w["offsetSec"] - first_raw_offset)
+        rel_end = rel_start + w["durationSec"]
+        mapped_words.append((pos, rel_start, rel_end))
+
+    results = []
+    total_chars = max(1, len(joined))
+    for idx, c in enumerate(clauses):
+        c_start_char, c_end_char = spans[idx]
+        in_span = [mw for mw in mapped_words if c_start_char <= mw[0] < c_end_char]
+        if in_span:
+            local_start = lead_in + in_span[0][1]
+            local_end = lead_in + min(speech_dur, in_span[-1][2])
+        else:
+            # Proportional fallback if boundary list were ever partial
+            local_start = lead_in + speech_dur * (c_start_char / total_chars)
+            local_end = lead_in + speech_dur * (c_end_char / total_chars)
+
+        results.append(
+            {
+                "id": c["id"],
+                "subtitle": c["subtitle"],
+                "tts": c["tts"],
+                "localStartSec": round(local_start, 4),
+                "localEndSec": round(max(local_start + 0.4, local_end), 4),
+                "durationSec": round(max(0.4, local_end - local_start), 4),
+            }
+        )
+    return results
 
 
 def format_srt_ts(seconds: float) -> str:
@@ -351,86 +401,54 @@ def format_srt_ts(seconds: float) -> str:
 
 
 async def generate_all(rate: str) -> tuple[str, dict]:
-    selected_voice = PRIMARY_VOICE
-    # Probe primary voice on first clause; fall back automatically if unavailable
-    probe_mp3 = RAW_CLAUSE_DIR / "_probe.mp3"
-    try:
-        await synth_clause(SCENES[0]["clauses"][0]["tts"], probe_mp3, PRIMARY_VOICE, rate)
-    except Exception as exc:
-        print(f"Primary voice {PRIMARY_VOICE} failed ({exc}); falling back to {FALLBACK_VOICE}", file=sys.stderr)
-        selected_voice = FALLBACK_VOICE
-        await synth_clause(SCENES[0]["clauses"][0]["tts"], probe_mp3, FALLBACK_VOICE, rate)
-
     timeline_scenes = []
     all_subtitles = []
     global_frame_cursor = 0
 
     for idx, scene in enumerate(SCENES):
         scene_id = scene["id"]
-        lead_wav = RAW_CLAUSE_DIR / f"{scene_id}_lead.wav"
-        pause_wav = RAW_CLAUSE_DIR / f"{scene_id}_pause.wav"
-        tail_wav = RAW_CLAUSE_DIR / f"{scene_id}_tail.wav"
+        paragraph_tts = " ".join(c["tts"] for c in scene["clauses"])
+        mp3_path, words = await synth_scene_paragraph(
+            paragraph_tts, PRIMARY_VOICE, rate, VOICE_PITCH
+        )
 
-        make_silence(lead_wav, scene["lead_in"])
-        make_silence(pause_wav, scene["pause_between"])
-        make_silence(tail_wav, scene["tail_out"])
-
-        lead_dur = ffprobe_duration(lead_wav)
-        pause_dur = ffprobe_duration(pause_wav)
-
-        concat_parts = [lead_wav]
-        local_cursor = lead_dur
-        scene_clauses_meta = []
-
-        for c_idx, clause in enumerate(scene["clauses"]):
-            cid = clause["id"]
-            mp3_path = RAW_CLAUSE_DIR / f"{cid}.mp3"
-            wav_path = RAW_CLAUSE_DIR / f"{cid}.wav"
-            await synth_clause(clause["tts"], mp3_path, selected_voice, rate)
-            c_dur = trim_and_normalize_clause(mp3_path, wav_path)
-
-            concat_parts.append(wav_path)
-            c_start = local_cursor
-            c_end = local_cursor + c_dur
-
-            scene_clauses_meta.append(
-                {
-                    "id": cid,
-                    "subtitle": clause["subtitle"],
-                    "tts": clause["tts"],
-                    "localStartSec": round(c_start, 4),
-                    "localEndSec": round(c_end, 4),
-                    "durationSec": round(c_dur, 4),
-                }
-            )
-
-            local_cursor = c_end
-            if c_idx < len(scene["clauses"]) - 1:
-                concat_parts.append(pause_wav)
-                local_cursor += pause_dur
-
-        concat_parts.append(tail_wav)
         scene_wav = AUDIO_DIR / f"{scene_id}.wav"
-        measured_scene_sec = concat_wavs(concat_parts, scene_wav)
+        measured_scene_sec = process_studio_vocal_wav(
+            mp3_path, scene_wav, scene["lead_in"], scene["tail_out"]
+        )
+        speech_only_sec = max(
+            0.5, measured_scene_sec - scene["lead_in"] - scene["tail_out"]
+        )
 
-        # Frame-exact duration (ceil so audio is never clipped even by 1ms)
+        scene_clauses_meta = align_clauses_to_words(
+            scene["clauses"], words, scene["lead_in"], speech_only_sec
+        )
+
         scene_frames = int(math.ceil(measured_scene_sec * FPS))
         exact_scene_sec = scene_frames / FPS
         scene_start_frame = global_frame_cursor
         scene_start_sec = scene_start_frame / FPS
 
-        for c_meta in scene_clauses_meta:
+        for c_idx, c_meta in enumerate(scene_clauses_meta):
             abs_start = scene_start_sec + c_meta["localStartSec"]
-            abs_end = scene_start_sec + c_meta["localEndSec"] + 0.10
+            # Let subtitle linger smoothly up to 0.14s into the natural breath pause without overlapping next clause
+            next_start = (
+                scene_start_sec + scene_clauses_meta[c_idx + 1]["localStartSec"] - 0.04
+                if c_idx + 1 < len(scene_clauses_meta)
+                else scene_start_sec + exact_scene_sec - 0.08
+            )
+            abs_end = min(scene_start_sec + c_meta["localEndSec"] + 0.14, next_start)
+            abs_end = max(abs_start + 0.35, abs_end)
+
             all_subtitles.append(
                 {
                     "id": c_meta["id"],
                     "sceneId": scene_id,
                     "text": c_meta["subtitle"],
                     "startSec": round(abs_start, 3),
-                    "endSec": round(min(abs_end, scene_start_sec + exact_scene_sec - 0.05), 3),
+                    "endSec": round(abs_end, 3),
                     "startFrame": int(round(abs_start * FPS)),
-                    "endFrame": int(round(min(abs_end, scene_start_sec + exact_scene_sec - 0.05) * FPS)),
+                    "endFrame": int(round(abs_end * FPS)),
                 }
             )
 
@@ -462,34 +480,31 @@ async def generate_all(rate: str) -> tuple[str, dict]:
         "fps": FPS,
         "width": 1920,
         "height": 1080,
-        "voiceUsed": selected_voice,
+        "voiceUsed": PRIMARY_VOICE,
         "voiceRate": rate,
+        "voicePitch": VOICE_PITCH,
         "totalFrames": total_frames,
         "totalDurationSec": round(total_sec, 4),
         "scenes": timeline_scenes,
         "subtitles": all_subtitles,
     }
-    return selected_voice, payload
+    return PRIMARY_VOICE, payload
 
 
 async def main() -> None:
-    print("Generating Bangladeshi Bengali neural voiceover...")
+    print(f"Generating natural Bangladeshi MALE voiceover ({PRIMARY_VOICE})...")
     voice, payload = await generate_all(VOICE_RATE)
     total_sec = payload["totalDurationSec"]
     print(f"Initial pass total duration: {total_sec:.2f}s using {voice} (rate={VOICE_RATE})")
 
-    # Automatically adjust speech rate slightly ONLY if total exceeds 117.5s or falls below 103s
-    if total_sec > 117.5:
-        adjusted_rate = "+9%" if total_sec <= 124 else "+14%"
-        print(f"Duration {total_sec:.2f}s > 117.5s; regenerating cleanly at TTS rate {adjusted_rate}...")
-        voice, payload = await generate_all(adjusted_rate)
-    elif total_sec < 102.0:
-        adjusted_rate = "-3%"
-        print(f"Duration {total_sec:.2f}s < 102.0s; regenerating cleanly at TTS rate {adjusted_rate}...")
+    # Keep total video duration (narration + 1.9s outro hold) strictly <= 120.0s
+    if total_sec > 118.0:
+        adjusted_rate = "+18%"
+        print(f"Duration {total_sec:.2f}s > 118.0s; regenerating cleanly at rate {adjusted_rate}...")
         voice, payload = await generate_all(adjusted_rate)
 
     print(
-        f"Final verified narration timeline: {payload['totalDurationSec']:.2f}s "
+        f"Final verified male narration timeline: {payload['totalDurationSec']:.2f}s "
         f"({payload['totalFrames']} frames @ {FPS} FPS) | Voice: {voice}"
     )
 
@@ -500,7 +515,6 @@ async def main() -> None:
         json.dumps(SCENES, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    # Write standard UTF-8 SRT file
     srt_lines = []
     for idx, cue in enumerate(payload["subtitles"], start=1):
         srt_lines.append(str(idx))

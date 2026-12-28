@@ -8,20 +8,25 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from 'remotion';
+import timelineData from '../data/timeline.json';
 import { M3 } from '../theme';
 import { BrandIcon, BrandMark } from './BrandMark';
 import { SceneTransitions } from './SceneTransitions';
 
 /**
  * SCENE 01 — HOOK & BRAND INTRO
- * Phase 1 (0 -> ~50%): Visual hook warning against uploading confidential PDFs to unknown servers.
- * Phase 2 (~50% -> 100%): Elastic Solveran PDF Studio brand reveal + live landing hero preview.
+ * Phase 1: Visual hook warning against uploading confidential PDFs to unknown servers.
+ * Phase 2: Elastic Solveran PDF Studio brand reveal synced directly to Clause 3 WordBoundary.
  */
 export const BrandIntro: React.FC<{ durationInFrames: number }> = ({ durationInFrames }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const splitFrame = Math.round(durationInFrames * 0.51); // ~6.3s right at Clause 1.3!
+  const clause3StartSec = timelineData.scenes[0]?.clauses[2]?.localStartSec ?? 7.8;
+  const splitFrame = Math.min(
+    durationInFrames - 60,
+    Math.max(90, Math.round(clause3StartSec * fps) - 4),
+  );
   const isPhase2 = frame >= splitFrame;
 
   // Phase 1 animations

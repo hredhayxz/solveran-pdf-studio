@@ -1,5 +1,6 @@
 import React from 'react';
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import timelineData from '../data/timeline.json';
 import { M3 } from '../theme';
 import { BrandIcon, BrandMark } from './BrandMark';
 import { BrowserShowcase } from './BrowserShowcase';
@@ -18,7 +19,11 @@ export const BrandOutro: React.FC<{
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const outroSplit = Math.round(durationInFrames * 0.53);
+  const c3StartSec = timelineData.scenes[6]?.clauses[2]?.localStartSec ?? 9.2;
+  const outroSplit = Math.min(
+    durationInFrames - 90,
+    Math.max(120, Math.round(c3StartSec * fps) + 6),
+  );
   const showOutroCard = frame >= outroSplit;
   const demoDurationSec = outroSplit / fps;
   const playbackRate = Math.max(0.6, (clipDurationSec - 0.08) / Math.max(1, demoDurationSec));

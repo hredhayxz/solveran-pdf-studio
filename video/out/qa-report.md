@@ -14,7 +14,7 @@
 | Specification | Target Requirement | Verified Measured Value | Status |
 | --- | --- | --- | --- |
 | **Output Path** | `video/out/solveran-pdf-studio-bangla-explainer.mp4` | `video/out/solveran-pdf-studio-bangla-explainer.mp4` | **PASS** |
-| **Duration** | `≤ 120.0s` (prefer `~110–115s`) | **`110.90s`** (`3,327` frames) | **PASS** |
+| **Duration** | `≤ 120.0s` (prefer `~110–115s`) | **`118.93s`** (`3568` frames) | **PASS** |
 | **Resolution** | `1920 × 1080` (`16:9`) | **`1920 × 1080`** (`16:9`) | **PASS** |
 | **Frame Rate** | Constant `30 FPS` | **`30/1` (`r_frame_rate` & `avg_frame_rate`)** | **PASS** |
 | **Video Codec** | `H.264` | **`h264` (`High` profile)** | **PASS** |
@@ -22,17 +22,17 @@
 | **Audio Codec** | `AAC` | **`aac` (`LC` profile, `192 kbps`)** | **PASS** |
 | **Audio Sample Rate** | `48 kHz` Stereo | **`48000 Hz`, `2 channels` (`stereo`)** | **PASS** |
 | **Fast-Start Atom** | `+faststart` (`moov` before `mdat`) | **`ftyp@0 → moov@32 → free@122263 → mdat@122271`** | **PASS** |
-| **Integrated Loudness** | `~ -14.0 LUFS` | **`-14.07 LUFS`** (Two-pass EBU R128 linear normalization) | **PASS** |
-| **True Peak** | `≤ -1.5 dBTP` (no clipping) | **`-1.48 dBTP`** (zero clipping) | **PASS** |
+| **Integrated Loudness** | `~ -14.0 LUFS` | **`-14.09 LUFS`** (Two-pass EBU R128 linear normalization) | **PASS** |
+| **True Peak** | `≤ -1.5 dBTP` (no clipping) | **`-1.45 dBTP`** (zero clipping) | **PASS** |
 | **Accidental Silent Gaps** | None (`< 3.0s`) | **`0` silent gaps detected** | **PASS** |
-| **File Size** | Non-empty master MP4 | **`38.16 MB`** (`40,014,918` bytes) | **PASS** |
+| **File Size** | Non-empty master MP4 | **`39.68 MB`** (`40,014,918` bytes) | **PASS** |
 
 ---
 
 ## 2. Bangladeshi Bengali Narration & Subtitle Verification
 
-- **Neural Voice Used:** Microsoft Edge Neural TTS **`bn-BD-NabanitaNeural`** (`+3%` conversational pacing), native Bangladeshi Bengali (`bn-BD`).
-- **Measured Narration Duration:** `108.40s` across `7` scene WAV masters (`48 kHz`, `16-bit PCM stereo`) + `2.50s` graceful outro hold = `110.90s`.
+- **Neural Voice Used:** Microsoft Edge Neural TTS **`bn-BD-PradeepNeural (male)`** (`+15%` conversational pacing, studio vocal EQ), native Bangladeshi Bengali (`bn-BD`).
+- **Measured Narration Duration:** `117.03s` across `7` scene WAV masters (`48 kHz`, `16-bit PCM stereo`) + `1.90s` graceful outro hold = `118.93s`.
 - **Pronunciation QA Pass:** Full end-to-end audio playback verified natural Bangladeshi pronunciation across all `23` clauses, including iterative refinement of mixed technical terms (`WebAssembly`, `Browser`, `Approved`, `কনফিডেনশিয়াল`, `AES-256`, `OCR`, `Offline PWA`, and `pdf.solveran.com`).
 - **Burned-In & SRT Subtitles:**
   - Bundled macOS Bengali fonts **`Kohinoor Bangla`** (`KohinoorBangla.ttc`) and **`Kalpurush`** (`kalpurush.ttf`) preloaded deterministically via `delayRender()` in `video/src/fonts.ts`.

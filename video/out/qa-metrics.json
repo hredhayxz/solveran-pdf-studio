@@ -1,8 +1,8 @@
 {
   "mp4Path": "/Users/hredhayxz/Documents/Working Projects/solveran-pdf-studio/video/out/solveran-pdf-studio-bangla-explainer.mp4",
   "srtPath": "/Users/hredhayxz/Documents/Working Projects/solveran-pdf-studio/video/out/solveran-pdf-studio-bangla-explainer.srt",
-  "durationSec": 110.9,
-  "sizeMB": 38.16,
+  "durationSec": 118.933,
+  "sizeMB": 39.68,
   "videoStream": {
     "index": 0,
     "codec_name": "h264",
@@ -13,7 +13,7 @@
     "pix_fmt": "yuv420p",
     "r_frame_rate": "30/1",
     "avg_frame_rate": "30/1",
-    "nb_frames": "3327",
+    "nb_frames": "3568",
     "side_data_list": [
       {}
     ]
@@ -28,25 +28,25 @@
     "channel_layout": "stereo",
     "r_frame_rate": "0/0",
     "avg_frame_rate": "0/0",
-    "nb_frames": "5197"
+    "nb_frames": "5575"
   },
   "atoms": [
     "ftyp@0",
     "moov@32",
-    "free@122263",
-    "mdat@122271"
+    "free@130887",
+    "mdat@130895"
   ],
   "loudness": {
-    "input_i": "-14.07",
-    "input_tp": "-1.48",
-    "input_lra": "2.50",
-    "input_thresh": "-24.27",
-    "output_i": "-14.08",
+    "input_i": "-14.09",
+    "input_tp": "-1.45",
+    "input_lra": "2.40",
+    "input_thresh": "-24.35",
+    "output_i": "-14.03",
     "output_tp": "-1.50",
-    "output_lra": "2.20",
-    "output_thresh": "-24.24",
+    "output_lra": "2.30",
+    "output_thresh": "-24.27",
     "normalization_type": "dynamic",
-    "target_offset": "0.08"
+    "target_offset": "0.03"
   },
   "silenceGaps": [],
   "srtCueCount": 23,
@@ -54,12 +54,12 @@
     {
       "name": "File exists & non-empty",
       "ok": true,
-      "detail": "38.16 MB"
+      "detail": "39.68 MB"
     },
     {
       "name": "Duration <= 120.0s (target ~110-115s)",
       "ok": true,
-      "detail": "110.90s"
+      "detail": "118.93s"
     },
     {
       "name": "Video codec is H.264",
@@ -74,7 +74,7 @@
     {
       "name": "Constant 30 FPS",
       "ok": true,
-      "detail": "r=30/1, avg=30/1, frames=3327"
+      "detail": "r=30/1, avg=30/1, frames=3568"
     },
     {
       "name": "Pixel format is yuv420p",
@@ -94,17 +94,17 @@
     {
       "name": "MP4 +faststart metadata (moov before mdat)",
       "ok": true,
-      "detail": "ftyp@0 -> moov@32 -> free@122263 -> mdat@122271"
+      "detail": "ftyp@0 -> moov@32 -> free@130887 -> mdat@130895"
     },
     {
       "name": "Integrated loudness ~ -14 LUFS",
       "ok": true,
-      "detail": "-14.07 LUFS"
+      "detail": "-14.09 LUFS"
     },
     {
       "name": "True peak <= -1.0 dBTP (zero clipping)",
       "ok": true,
-      "detail": "-1.48 dBTP"
+      "detail": "-1.45 dBTP"
     },
     {
       "name": "No accidental silent gaps (>=3s)",

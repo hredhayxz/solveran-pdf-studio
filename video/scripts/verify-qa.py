@@ -143,12 +143,14 @@ def validate_srt(srt_file: Path, max_dur: float) -> tuple[bool, int, list[str]]:
     return len(issues) == 0, len(blocks), issues
 
 
-def extract_qa_frames_and_contact_sheets(mp4_file: Path) -> None:
+def extract_qa_frames_and_contact_sheets(mp4_file: Path, duration: float) -> None:
     # Remove old frame-XX.png files
     for old in QA_FRAMES_DIR.glob("qa-step-*.png"):
         old.unlink()
 
-    # Extract 24 frames (every 4.65s across the ~111.2s video)
+    half = round(duration / 2.0, 2)
+
+    # Extract 24 frames across the full video
     subprocess.run(
         [
             "ffmpeg",
@@ -158,13 +160,13 @@ def extract_qa_frames_and_contact_sheets(mp4_file: Path) -> None:
             "-i",
             str(mp4_file),
             "-vf",
-            "fps=24/111.2",
+            f"fps=24/{duration:.2f}",
             str(QA_FRAMES_DIR / "qa-step-%02d.png"),
         ],
         check=True,
     )
 
-    # Contact sheet 1 (first half: 0s..55.6s, 3x4 grid)
+    # Contact sheet 1 (first half, 3x4 grid)
     subprocess.run(
         [
             "ffmpeg",
@@ -174,9 +176,9 @@ def extract_qa_frames_and_contact_sheets(mp4_file: Path) -> None:
             "-i",
             str(mp4_file),
             "-t",
-            "55.6",
+            f"{half:.2f}",
             "-vf",
-            "fps=12/55.6,scale=640:360,tile=3x4:padding=6:margin=6:color=0x0b1329",
+            f"fps=12/{half:.2f},scale=640:360,tile=3x4:padding=6:margin=6:color=0x0b1329",
             "-frames:v",
             "1",
             str(QA_FRAMES_DIR / "contact-sheet-part1.png"),
@@ -184,7 +186,7 @@ def extract_qa_frames_and_contact_sheets(mp4_file: Path) -> None:
         check=True,
     )
 
-    # Contact sheet 2 (second half: 55.6s..111.2s, 3x4 grid)
+    # Contact sheet 2 (second half, 3x4 grid)
     subprocess.run(
         [
             "ffmpeg",
@@ -192,11 +194,11 @@ def extract_qa_frames_and_contact_sheets(mp4_file: Path) -> None:
             "-v",
             "error",
             "-ss",
-            "55.6",
+            f"{half:.2f}",
             "-i",
             str(mp4_file),
             "-vf",
-            "fps=12/55.6,scale=640:360,tile=3x4:padding=6:margin=6:color=0x0b1329",
+            f"fps=12/{half:.2f},scale=640:360,tile=3x4:padding=6:margin=6:color=0x0b1329",
             "-frames:v",
             "1",
             str(QA_FRAMES_DIR / "contact-sheet-part2.png"),
@@ -241,7 +243,7 @@ def main() -> None:
     silence_gaps = detect_silence_gaps(MP4_PATH)
     srt_ok, srt_count, srt_issues = validate_srt(SRT_PATH, duration)
 
-    extract_qa_frames_and_contact_sheets(MP4_PATH)
+    extract_qa_frames_and_contact_sheets(MP4_PATH, duration)
 
     input_i = float(loudness["input_i"])
     input_tp = float(loudness["input_tp"])

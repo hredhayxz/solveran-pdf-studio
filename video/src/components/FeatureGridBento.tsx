@@ -1,5 +1,6 @@
 import React from 'react';
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import timelineData from '../data/timeline.json';
 import { M3 } from '../theme';
 import { BrandIcon } from './BrandMark';
 
@@ -60,6 +61,19 @@ export const FeatureGridBento: React.FC<{ durationInFrames: number }> = ({ durat
   const { fps } = useVideoConfig();
   const progress = frame / Math.max(1, durationInFrames - 1);
 
+  const s6 = timelineData.scenes[5];
+  const totalSec = durationInFrames / fps;
+  const p2 = ((s6?.clauses[1]?.localStartSec ?? 4.0) + 2.8) / totalSec;
+  const p3 = ((s6?.clauses[2]?.localStartSec ?? 10.0) + 0.2) / totalSec;
+  const p4 = ((s6?.clauses[3]?.localStartSec ?? 15.8) + 0.2) / totalSec;
+
+  const pillars: BentoItem[] = [
+    { ...BENTO_PILLARS[0], activeFrom: 0.0, activeTo: p2 },
+    { ...BENTO_PILLARS[1], activeFrom: p2, activeTo: p3 },
+    { ...BENTO_PILLARS[2], activeFrom: p3, activeTo: p4 },
+    { ...BENTO_PILLARS[3], activeFrom: p4, activeTo: 1.01 },
+  ];
+
   return (
     <div
       style={{
@@ -99,7 +113,7 @@ export const FeatureGridBento: React.FC<{ durationInFrames: number }> = ({ durat
         </div>
       </div>
 
-      {BENTO_PILLARS.map((item, idx) => {
+      {pillars.map((item, idx) => {
         const cardSpring = spring({
           frame: Math.max(0, frame - idx * 6),
           fps,
